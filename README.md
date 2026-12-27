@@ -83,5 +83,9 @@ cargo test --test hardware -- --ignored --exact rat8_rewriting_the_same_settings
 
 `dist/appimage.sh` builds the AppImage. It needs Docker.
 
+GitHub Actions tests every push to `main` and every pull request with simulated mice only, and builds the AppImage.
+To release, set the version in `Cargo.toml`, run `cargo test` to update `Cargo.lock`, commit, and push a matching tag
+such as `v1.1.0`.
+
 `src/device.rs` has the DWS protocol and `src/rat8.rs` that of the 8+. `src/model.rs` describes both mice (`Spec`) and
 their memory layout.

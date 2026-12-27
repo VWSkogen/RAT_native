@@ -1,0 +1,91 @@
+# Tests and builds every push to main and every pull request.
+# Pushing a tag such as v1.1.0 also publishes a release with the AppImage.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test (simulated mice)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that no test uses a real mouse
+        run: .github/simulated-only.sh
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ hashFiles('Cargo.lock') }}
+      # Never add --ignored here: the ignored tests need a real mouse.
+      - run: cargo test --locked
+
+  appimage:
+    name: Build AppImage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/appimage/cargo
+            target/appimage/build
+            target/appimage/tools
+          key: appimage-${{ hashFiles('Cargo.lock', 'dist/appimage.sh') }}
+      - run: dist/appimage.sh
+      - name: Check that the AppImage runs
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          app=target/appimage/ratdws-$version-x86_64.AppImage
+          test "$("$app" --appimage-extract-and-run --version)" = "ratdws $version"
+          "$app" --appimage-extract-and-run check data/default.pr0
+          "$app" --appimage-extract-and-run check data/default-rat8.pr0
+          mkdir release
+          cp "$app" dist/70-ratdws.rules release/
+          cd release && sha256sum -- * > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ratdws-appimage
+          path: release/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [test, appimage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ratdws-appimage
+          path: release
+      - name: Check that the tag matches the version in Cargo.toml
+        run: test -f "release/ratdws-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --title "ratdws ${GITHUB_REF_NAME#v}"
