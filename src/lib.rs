@@ -1,4 +1,4 @@
-//! Linux port of the Mad Catz R.A.T. DWS and R.A.T. 8+ configuration software.
+//! Linux port of the Mad Catz R.A.T. DWS, R.A.T. 6+ and R.A.T. 8+ configuration software.
 pub mod device;
 pub mod hid;
 pub mod keys;

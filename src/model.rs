@@ -25,6 +25,7 @@ pub struct Spec {
     pub lighting: bool,
     pub buttons: &'static [Button],
     pub dpi_min: u16,
+    pub dpi_max: u16,
     pub dpi_step: u16,
     pub precision_max: u16,
     pub poll_rates: &'static [u16],
@@ -48,23 +49,25 @@ struct Layout {
     lift: usize,
     angle: usize,
     dpi: usize,
+    /// Bytes per axis of a DPI level.
+    dpi_len: usize,
     buttons: usize,
     button_len: usize,
     /// A macro block's header has room for this many UTF-16 units of its name.
     macro_name: usize,
     macro_flag: u8,
 }
-pub const DPI_MAX: u16 = 16000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mouse {
     Dws,
+    Rat6,
     Rat8,
 }
 impl Mouse {
-    pub const ALL: [Mouse; 2] = [Mouse::Dws, Mouse::Rat8];
+    pub const ALL: [Mouse; 3] = [Mouse::Dws, Mouse::Rat6, Mouse::Rat8];
     pub fn spec(self) -> &'static Spec {
-        match self { Mouse::Dws => &DWS, Mouse::Rat8 => &RAT8 }
+        match self { Mouse::Dws => &DWS, Mouse::Rat6 => &RAT6, Mouse::Rat8 => &RAT8 }
     }
     pub fn buttons(self) -> &'static [Button] {
         self.spec().buttons
@@ -81,7 +84,7 @@ impl Mouse {
     }
     fn dpi_code(self, v: u16) -> [u8; 2] {
         let s = self.spec();
-        let v = v.clamp(s.dpi_min, DPI_MAX) / s.dpi_step;
+        let v = v.clamp(s.dpi_min, s.dpi_max) / s.dpi_step;
         if self == Mouse::Dws { v - 1 } else { v }.to_le_bytes()
     }
     /// The mouse stores Y before X.
@@ -93,11 +96,12 @@ impl Mouse {
     pub fn read_dpi(self, data: &[u8]) -> [(u32, u32); 4] {
         let s = self.spec();
         std::array::from_fn(|i| {
-            let v = |o: usize| {
-                let at = s.layout.dpi + i * 4 + o;
-                (u16::from_le_bytes([data[at], data[at + 1]]) as u32 + (self == Mouse::Dws) as u32) * s.dpi_step as u32
+            let n = s.layout.dpi_len;
+            let v = |axis: usize| {
+                let code = data[s.layout.dpi + (i * 2 + axis) * n..][..n].iter().rev().fold(0, |v, b| v << 8 | *b as u32);
+                (code + (self == Mouse::Dws) as u32) * s.dpi_step as u32
             };
-            (v(2), v(0))
+            (v(1), v(0))
         })
     }
 }
@@ -112,8 +116,9 @@ static DWS: Spec = Spec {
     lighting: false,
     buttons: &DWS_BUTTONS,
     dpi_min: 100,
+    dpi_max: 16000,
     dpi_step: 100,
-    precision_max: DPI_MAX,
+    precision_max: 16000,
     poll_rates: &[125, 250, 500, 1000],
     max_name: 29,
     firmware: (25, Some(9)),
@@ -121,9 +126,9 @@ static DWS: Spec = Spec {
     member: "E2ACEB80-605C-4B2C-88BB-09C7B3B08C0B",
     xml_root: "RATDWS",
     home: [Some(6), None, None, Some(5)],
-    layout: Layout { poll: 114, snap: 2, snap_on: 1, lift: 1, angle: 0, dpi: 4, buttons: 28, button_len: 6, macro_name: 21, macro_flag: 1 },
+    layout: Layout { poll: 114, snap: 2, snap_on: 1, lift: 1, angle: 0, dpi: 4, dpi_len: 2, buttons: 28, button_len: 6, macro_name: 21, macro_flag: 1 },
 };
-static RAT8: Spec = Spec {
+const RAT8: Spec = Spec {
     name: "R.A.T. 8+",
     id: "8+",
     vid: 0x12CF,
@@ -133,6 +138,7 @@ static RAT8: Spec = Spec {
     lighting: true,
     buttons: &RAT8_BUTTONS,
     dpi_min: 50,
+    dpi_max: 16000,
     dpi_step: 50,
     precision_max: 8200,
     // The original offers 2000 Hz but has no code for it, so the mouse receives "no rate".
@@ -143,9 +149,25 @@ static RAT8: Spec = Spec {
     member: "E2ACEB80-605C-4B2C-88BB-09C7B3B08C09",
     xml_root: "RAT8P",
     home: [None, Some(5), Some(6), Some(4)],
-    layout: Layout { poll: 0, snap: 2, snap_on: 0x80, lift: 3, angle: 7, dpi: 18, buttons: 80, button_len: 5, macro_name: 25, macro_flag: 3 },
+    layout: Layout { poll: 0, snap: 2, snap_on: 0x80, lift: 3, angle: 7, dpi: 18, dpi_len: 2, buttons: 80, button_len: 5, macro_name: 25, macro_flag: 3 },
 };
-/// R.A.T. 8+: settings per slot, and the size of the name block stored beside them.
+static RAT6: Spec = Spec {
+    name: "R.A.T. 6+",
+    id: "6+",
+    pids: [0x0C04, 0x0398],
+    buttons: &RAT6_BUTTONS,
+    dpi_min: 100,
+    dpi_max: 12000,
+    dpi_step: 100,
+    precision_max: 12000,
+    firmware: (6, None),
+    default_profile: include_str!("../data/default-rat6.pr0"),
+    member: "A7F481F2-74A0-4411-8820-E5606B8E2CD1",
+    xml_root: "RAT6P",
+    layout: Layout { dpi_len: 1, ..RAT8.layout },
+    ..RAT8
+};
+/// R.A.T. 6+ and 8+: settings per slot, and the size of the name block stored beside them.
 pub const RAT8_DATA_LEN: usize = 733;
 pub const RAT8_NAME_LEN: usize = 47;
 const LED_BASE: usize = 160;
@@ -184,7 +206,10 @@ static DWS_BUTTONS: [Button; 14] = [
 ];
 // The original's code calls the thumb wheel directions by each other's names, twice, which
 // cancels out for the user but leaves the two .xml numbers swapped.
-static RAT8_BUTTONS: [Button; 11] = [
+static RAT8_BUTTONS: [Button; 11] = rat8_buttons(11, 12);
+// The 6+ has the scroll directions the other way round in its button table.
+static RAT6_BUTTONS: [Button; 11] = rat8_buttons(12, 11);
+const fn rat8_buttons(scroll_up: u8, scroll_down: u8) -> [Button; 11] {[
     b("Right button", 0x90002, None, [1, 2, 0, 0, 0, 0], 1, 0),
     b("Scroll click", 0x90003, None, [1, 4, 0, 0, 0, 0], 2, 1),
     b("Back", 0x90004, None, [1, 8, 0, 0, 0, 0], 3, 2),
@@ -194,9 +219,9 @@ static RAT8_BUTTONS: [Button; 11] = [
     b("DPI down", 0x90008, None, [10, 0, 0, 0, 0, 0], 8, 6),
     b("Thumb wheel left", 0x90009, None, [7, 0, 0, 0, 0, 0], 9, 8),
     b("Thumb wheel right", 0x9000A, None, [8, 0, 0, 0, 0, 0], 10, 7),
-    b("Scroll up", 0x10038, Some(true), [0, 0, 0, 0, 0, 0], 11, 9),
-    b("Scroll down", 0x10038, Some(false), [0, 1, 0, 0, 0, 0], 12, 10),
-];
+    b("Scroll up", 0x10038, Some(true), [0, 0, 0, 0, 0, 0], scroll_up, 9),
+    b("Scroll down", 0x10038, Some(false), [0, 1, 0, 0, 0, 0], scroll_down, 10),
+]}
 
 #[rustfmt::skip]
 pub const FACTORY_DATA: [u8; DATA_LEN] = [
@@ -279,7 +304,7 @@ impl Command {
 
     /// Simple key combinations and media keys live in the button table; the rest needs macro memory.
     /// `None` means the command has no press actions and the original ignores it.
-    /// The R.A.T. 8+ has no button code for media keys, so there they are macros.
+    /// The R.A.T. 6+ and 8+ have no button code for media keys, so there they are macros.
     pub fn kind(&self, mouse: Mouse) -> Option<Kind> {
         let d = self.distinct();
         if d.is_empty() {
@@ -338,7 +363,7 @@ impl Command {
 fn encode_actions(actions: &[Action], mouse: Mouse) -> Vec<u8> {
     let mut out = vec![];
     for a in actions {
-        // The DWS counts delays in 7.5 ms ticks, the 8+ in milliseconds.
+        // The DWS counts delays in 7.5 ms ticks, the others in milliseconds.
         let ticks = if mouse == Mouse::Dws { ((a.time as f64 + 7.0) / 7.5) as u16 } else { a.time };
         if a.source != Source::Consumer && ticks != 0 {
             let t = ticks.to_le_bytes();
@@ -403,7 +428,11 @@ impl Profile {
         data[l.poll] = if self.mouse == Mouse::Dws { 0x80 } else { data[l.poll] & 0xF0 } | rate;
         data[l.snap] = if s.angle_snap { l.snap_on } else { 0 };
         for (i, d) in s.dpi.iter().enumerate() {
-            data[l.dpi + i * 4..][..4].copy_from_slice(&self.mouse.dpi_bytes(d));
+            let b = self.mouse.dpi_bytes(d);
+            match l.dpi_len {
+                1 => data[l.dpi + i * 2..][..2].copy_from_slice(&[b[0], b[2]]),
+                _ => data[l.dpi + i * 4..][..4].copy_from_slice(&b),
+            }
         }
         let at = |i: usize| l.buttons + buttons[i].index as usize * l.button_len;
         for (i, b) in buttons.iter().enumerate() {
@@ -417,8 +446,8 @@ impl Profile {
                         let d = self.mouse.dpi_bytes(&s.precision);
                         match self.mouse {
                             Mouse::Dws => data[at(i) + 1..][..4].copy_from_slice(&d),
-                            // One byte per axis, which is why precision aim stops at 8200 here.
-                            Mouse::Rat8 => data[at(i) + 1..][..2].copy_from_slice(&[d[0], d[2]]),
+                            // One byte per axis, which is why precision aim stops at 8200 on the 8+.
+                            Mouse::Rat6 | Mouse::Rat8 => data[at(i) + 1..][..2].copy_from_slice(&[d[0], d[2]]),
                         }
                     }
                 }
@@ -484,7 +513,7 @@ impl Profile {
 
     /// True if applying this would leave the left button without its normal click.
     pub fn loses_left_click(&self) -> bool {
-        // The 8+ does not let its left button be changed.
+        // The 6+ and 8+ do not let their left button be changed.
         if self.mouse != Mouse::Dws {
             return false;
         }

@@ -32,7 +32,7 @@ Recommends: udev, xdg-desktop-portal | zenity
 Section: utils
 Priority: optional
 Homepage: https://github.com/VWSkogen/RAT_native
-Description: configure Mad Catz R.A.T. DWS and R.A.T. 8+ mice
+Description: configure Mad Catz R.A.T. DWS, 6+ and 8+ mice
  Sets buttons, macros, DPI, polling rate, lighting and the other settings
  stored on the mouse, from a window or the command line. Includes a udev rule
  that lets the logged-in user configure the mouse without root.

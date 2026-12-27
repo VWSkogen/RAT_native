@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const HELP: &str = "\
-ratdws - configure a Mad Catz R.A.T. DWS or R.A.T. 8+ mouse on Linux
+ratdws - configure a Mad Catz R.A.T. DWS, 6+ or 8+ mouse on Linux
 
 Run without arguments to open the window. Commands:
 
@@ -28,9 +28,9 @@ Run without arguments to open the window. Commands:
   ratdws watch                    print profile, DPI and sleep events until Ctrl+C
 
 Options:
-  --yes            do not ask before clear, factory-reset and restore
-  --mouse dws|8+   which mouse to use, when both are plugged in
-  --device PATH    use this hidraw node instead of searching
+  --yes              do not ask before clear, factory-reset and restore
+  --mouse dws|6+|8+  which mouse to use, when more than one is plugged in
+  --device PATH      use this hidraw node instead of searching
 
 A profile or backup only works with the kind of mouse it was made for.
 ";
@@ -48,9 +48,9 @@ fn choose(wanted: Option<Mouse>) -> Result<(Mouse, PathBuf), String> {
     }
     let mut all = hid::find_all();
     match all.len() {
-        0 => Err("No supported mouse found. Plug in a R.A.T. DWS dongle or a R.A.T. 8+.".into()),
+        0 => Err("No supported mouse found. Plug in a R.A.T. DWS dongle, a R.A.T. 6+ or a R.A.T. 8+.".into()),
         1 => Ok(all.remove(0)),
-        _ => Err("More than one mouse is plugged in. Add --mouse dws or --mouse 8+.".into()),
+        _ => Err("More than one mouse is plugged in. Add --mouse dws, --mouse 6+ or --mouse 8+.".into()),
     }
 }
 
@@ -138,7 +138,7 @@ fn run(mut args: Vec<String>) -> Res<()> {
         Some(i) => {
             args.remove(i);
             let id = if i < args.len() { args.remove(i) } else { String::new() };
-            Some(Mouse::ALL.into_iter().find(|m| id.eq_ignore_ascii_case(m.spec().id)).ok_or("--mouse must be dws or 8+")?)
+            Some(Mouse::ALL.into_iter().find(|m| id.eq_ignore_ascii_case(m.spec().id)).ok_or("--mouse must be dws, 6+ or 8+")?)
         }
         None => None,
     };

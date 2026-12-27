@@ -123,9 +123,9 @@ pub struct Backup {
     pub slots: Vec<Vec<u8>>,
 }
 impl Mouse {
-    /// Bytes per slot in a backup. For the 8+ the name block follows the settings.
+    /// Bytes per slot in a backup. For the 6+ and 8+ the name block follows the settings.
     pub fn backup_len(self) -> usize {
-        match self { Mouse::Dws => SLOT_LEN, Mouse::Rat8 => RAT8_DATA_LEN + RAT8_NAME_LEN }
+        match self { Mouse::Dws => SLOT_LEN, Mouse::Rat6 | Mouse::Rat8 => RAT8_DATA_LEN + RAT8_NAME_LEN }
     }
 }
 
@@ -140,8 +140,20 @@ pub fn backup_text(b: &Backup) -> String {
 pub fn parse_backup(text: &str) -> Result<Backup, String> {
     let bad = || "This is not a mouse backup file".to_string();
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
-    // The slot size tells the mice apart.
-    let mouse = Mouse::ALL.into_iter().find(|m| lines.len() == 4 && lines.iter().all(|l| l.is_ascii() && l.len() == m.backup_len() * 2)).ok_or_else(bad)?;
+    let fits = |m: &Mouse| lines.len() == 4 && lines.iter().all(|l| l.is_ascii() && l.len() == m.backup_len() * 2);
+    // The first line names the mouse. Without it the slot size has to do, but the 6+ and 8+ have the same.
+    let named = Mouse::ALL.into_iter().find(|m| text.lines().any(|l| l.starts_with(&format!("# {} mouse memory backup", m.spec().name))));
+    let mouse = match named {
+        Some(m) => Some(m).filter(fits).ok_or_else(bad)?,
+        None => {
+            let mut all = Mouse::ALL.into_iter().filter(fits);
+            let first = all.next().ok_or_else(bad)?;
+            if all.next().is_some() {
+                return Err("This backup does not say which mouse it is from: its first line is missing".into());
+            }
+            first
+        }
+    };
     let slots = lines.iter().map(|l| {
         (0..l.len()).step_by(2).map(|i| u8::from_str_radix(&l[i..i + 2], 16).map_err(|_| bad())).collect()
     }).collect::<Result<_, _>>()?;

@@ -1,5 +1,5 @@
 //! Sensor settings, stored in an .xml file next to each .pr0 file.
-use crate::model::{Mouse, DPI_MAX};
+use crate::model::Mouse;
 use std::fmt::Write;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +52,7 @@ impl Effect {
     }
 }
 
-/// Lighting of the R.A.T. 8+.
+/// Lighting of the R.A.T. 6+ and 8+.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lighting {
     pub effect: Effect,
@@ -83,7 +83,7 @@ pub struct Settings {
 impl Settings {
     pub fn new(mouse: Mouse) -> Self {
         Self {
-            dpi: [800, 1600, 3200, 16000].map(Dpi::both),
+            dpi: [800, 1600, 3200, mouse.spec().dpi_max].map(Dpi::both),
             precision: Dpi::both(400),
             poll_rate: 1000,
             angle_snap: false,
@@ -115,7 +115,7 @@ impl Settings {
                 .filter_map(|n| Some(Dpi { x: axis(&n, "X")?, y: axis(&n, "Y")?, linked: n.attribute("Linked").is_none_or(|v| v.eq_ignore_ascii_case("true")) }))
                 .collect()
         };
-        for (d, v) in s.dpi.iter_mut().zip(dpis("DpiValues", DPI_MAX)) {
+        for (d, v) in s.dpi.iter_mut().zip(dpis("DpiValues", spec.dpi_max)) {
             *d = v;
         }
         if let Some(v) = dpis("PrecisionAim", spec.precision_max).first() {

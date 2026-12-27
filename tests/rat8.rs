@@ -1,4 +1,4 @@
-//! The R.A.T. 8+ protocol against a simulated mouse, written from the Windows program's code.
+//! The protocol of the R.A.T. 8+ and 6+ against simulated mice, written from the Windows program's code.
 use ratdws::device::{Device, Error};
 use ratdws::hid::Transport;
 use ratdws::model::*;
@@ -25,13 +25,17 @@ struct Sim {
     /// Store something else than was sent.
     corrupt: bool,
     gone: bool,
+    firmware: u8,
 }
 
 fn sim() -> Device<Sim> {
+    sim_of(Mouse::Rat8)
+}
+fn sim_of(mouse: Mouse) -> Device<Sim> {
     let data = (0..4u8).map(|s| (0..RAT8_DATA_LEN).map(|i| (i as u8).wrapping_mul(7).wrapping_add(s)).collect()).collect();
     Device::new(
-        Sim { data, names: vec![vec![0; RAT8_NAME_LEN]; 4], macros: HashMap::new(), selected: 0, reloads: 0, writes: 0, command: vec![0; 2053], bulk: HashMap::new(), busy: 2, left: 0, garble: 0, corrupt: false, gone: false },
-        Mouse::Rat8,
+        Sim { data, names: vec![vec![0; RAT8_NAME_LEN]; 4], macros: HashMap::new(), selected: 0, reloads: 0, writes: 0, command: vec![0; 2053], bulk: HashMap::new(), busy: 2, left: 0, garble: 0, corrupt: false, gone: false, firmware: mouse.spec().firmware.0 },
+        mouse,
     )
 }
 
@@ -52,7 +56,7 @@ impl Transport for Sim {
                 assert_eq!(r[1], 0xC4);
                 let slot = full[3] as usize;
                 match r[2] {
-                    8 => answer(&mut self.command, &[0xB0, 0x55, 0xAA, 18]),
+                    8 => answer(&mut self.command, &[0xB0, 0x55, 0xAA, self.firmware]),
                     22 => answer(&mut self.command, &[0xB0, 0xC6, self.selected]),
                     7 => { assert!(slot < 4); self.selected = slot as u8; }
                     0 => self.reloads += 1,
@@ -226,4 +230,45 @@ fn switching_a_feature_off_disables_its_own_button() {
     let d = enc(&p);
     assert_eq!((d[100], d[110], d[115], d[120]), (1, 0xFF, 9, 10));
     assert!(!p.loses_left_click());
+}
+
+#[test]
+fn rat6_differs_in_dpi_format_and_scroll_order() {
+    let mut d = sim_of(Mouse::Rat6);
+    let was = d.io.data[1].clone();
+    let mut p = Profile::new(Mouse::Rat6, "Six");
+    assert_eq!(p.settings.dpi[3].x, 12000);
+    p.settings.dpi[0].x = 900;
+    p.settings.precision.x = 12000;
+    p.assign_command(9, Profile::new_command("Up", vec![Action::media(233)]));
+    d.apply(2, &p, |_| {}).unwrap();
+    let m = &d.io.data[1];
+    assert_eq!(m[18..26], [8, 9, 16, 16, 32, 32, 120, 120], "one byte per axis, Y first, in steps of 100");
+    assert_eq!(m[26..80], was[26..80], "the bytes the 8+ has DPI in are left alone");
+    assert_eq!(m[80 + 6 * 5..][..3], [16, 4, 120]);
+    assert_eq!((&m[80 + 11 * 5..][..2], m[80 + 12 * 5]), (&[0, 1][..], 6), "scroll down comes before scroll up");
+    assert_eq!(d.io.macros.keys().collect::<Vec<_>>(), [&(12 + 13)]);
+    let i = d.slot_info(2).unwrap();
+    assert_eq!((i.name.as_str(), i.dpi), ("Six", [(900, 800), (1600, 1600), (3200, 3200), (12000, 12000)]));
+    assert_eq!((d.mouse_firmware().unwrap(), d.dongle_firmware().unwrap()), (6, None));
+}
+
+#[test]
+fn rat6_and_rat8_do_not_accept_each_others_files() {
+    // Their memory has the same size but not the same layout.
+    let (mut six, mut eight) = (sim_of(Mouse::Rat6), sim());
+    assert!(matches!(six.apply(1, &Profile::new(Mouse::Rat8, "x"), |_| {}), Err(Error::Invalid(_))));
+    let text = store::backup_text(&six.backup(|_| {}).unwrap());
+    let b = store::parse_backup(&text).unwrap();
+    assert_eq!(b.mouse, Mouse::Rat6);
+    assert!(matches!(eight.restore(&b, |_| {}), Err(Error::Invalid(_))));
+    assert_eq!((six.io.writes, eight.io.writes), (0, 0));
+    six.restore(&b, |_| {}).unwrap();
+
+    let (_, headless) = text.split_once('\n').unwrap();
+    assert!(store::parse_backup(headless).unwrap_err().contains("which mouse"));
+    assert!(store::parse_backup(&text.replace("6+", "DWS")).is_err(), "the size must fit the named mouse");
+    let dws = store::Backup { mouse: Mouse::Dws, slots: vec![vec![7; 256]; 4] };
+    let text = store::backup_text(&dws);
+    assert_eq!(store::parse_backup(text.split_once('\n').unwrap().1).unwrap(), dws);
 }

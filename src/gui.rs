@@ -6,7 +6,7 @@ use editor::Editor;
 use eframe::egui::{self, Color32, RichText};
 use ratdws::hid::{self, Event};
 use ratdws::keys;
-use ratdws::model::{Command, Kind, Mouse, Profile, DPI_MAX};
+use ratdws::model::{Command, Kind, Mouse, Profile};
 use ratdws::settings::{Dpi, Effect, Feature};
 use ratdws::store::{self, Library, Preset};
 use std::path::PathBuf;
@@ -253,7 +253,7 @@ impl App {
     fn pick(&self, kind: Pick, ctx: &egui::Context) {
         let name = match kind {
             Pick::Export => self.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-            _ => format!("rat-{}-backup.txt", if self.mouse == Mouse::Dws { "dws" } else { "8plus" }),
+            _ => format!("rat-{}-backup.txt", match self.mouse { Mouse::Dws => "dws", Mouse::Rat6 => "6plus", Mouse::Rat8 => "8plus" }),
         };
         worker::pick(self.mouse, kind, name, self.msg_tx.clone(), ctx.clone());
     }
@@ -591,7 +591,7 @@ impl App {
             egui::Grid::new("dpi").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
                 let s = &mut self.profile.settings;
                 for (i, d) in s.dpi.iter_mut().enumerate() {
-                    dpi_row(ui, &format!("DPI level {}", i + 1), d, self.mouse, DPI_MAX);
+                    dpi_row(ui, &format!("DPI level {}", i + 1), d, self.mouse, spec.dpi_max);
                 }
                 dpi_row(ui, "Precision aim DPI", &mut s.precision, self.mouse, spec.precision_max);
                 ui.label("Polling rate");

@@ -1,5 +1,5 @@
 //! Development aid: prints random profiles, or their encoding, for comparison with the original encoder.
-//! Arguments: `input` or `output`, then `dws` or `8+`.
+//! Arguments: `input` or `output`, then `dws`, `6+` or `8+`.
 use ratdws::{model::*, settings::*};
 
 struct Rng(u64);
@@ -15,7 +15,7 @@ impl Rng {
 fn main() {
     let show_input = std::env::args().nth(1).as_deref() == Some("input");
     let id = std::env::args().nth(2).unwrap_or("dws".into());
-    let mouse = Mouse::ALL.into_iter().find(|m| m.spec().id == id).expect("dws or 8+");
+    let mouse = Mouse::ALL.into_iter().find(|m| m.spec().id == id).expect("dws, 6+ or 8+");
     let (spec, count) = (mouse.spec(), mouse.buttons().len());
     let mut r = Rng(0x9E37_79B9_7F4A_7C15);
     for _ in 0..20_000 {
@@ -25,7 +25,7 @@ fn main() {
             Dpi { x: v(), y: v(), linked: false }
         };
         for d in &mut p.settings.dpi {
-            *d = dpi(DPI_MAX);
+            *d = dpi(spec.dpi_max);
         }
         p.settings.precision = dpi(spec.precision_max);
         p.settings.poll_rate = spec.poll_rates[r.n(spec.poll_rates.len() as u64) as usize];
@@ -83,7 +83,7 @@ fn main() {
             println!();
         } else {
             let hex = |b: &[u8]| b.iter().map(|b| format!("{b:02X}")).collect::<String>();
-            // The 8+ keeps unknown bytes, so start from something recognisable.
+            // The 6+ and 8+ keep unknown bytes, so start from something recognisable.
             let mut d = if mouse == Mouse::Dws { vec![0; DATA_LEN] } else { vec![0x5A; RAT8_DATA_LEN] };
             p.encode_data(&mut d);
             print!("{}", hex(&d));

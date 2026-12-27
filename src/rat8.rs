@@ -1,4 +1,4 @@
-//! The R.A.T. 8+ protocol. Whole blocks are moved in one feature report each:
+//! The protocol of the R.A.T. 8+ and 6+. Whole blocks are moved in one feature report each:
 //! 4 = macro, 5 = settings of a slot, 6 = name of a slot. Report 0x0C carries short
 //! commands and the mouse's acknowledgements. Slots are numbered from 0 on the wire.
 use crate::device::{Error, Result, READY};

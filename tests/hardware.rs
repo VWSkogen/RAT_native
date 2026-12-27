@@ -21,7 +21,18 @@ fn rewriting_the_same_bytes_is_acknowledged() {
 #[test]
 #[ignore]
 fn rat8_rewriting_the_same_settings_is_acknowledged() {
-    let mut d = Device::new(hid::Hidraw::open(&hid::find(Mouse::Rat8).expect("R.A.T. 8+")).unwrap(), Mouse::Rat8);
+    rewrite_block(Mouse::Rat8);
+}
+
+/// R.A.T. 6+. The same as for the 8+.
+#[test]
+#[ignore]
+fn rat6_rewriting_the_same_settings_is_acknowledged() {
+    rewrite_block(Mouse::Rat6);
+}
+
+fn rewrite_block(mouse: Mouse) {
+    let mut d = Device::new(hid::Hidraw::open(&hid::find(mouse).expect(mouse.spec().name)).unwrap(), mouse);
     d.exclusive(|d| {
         let now = ratdws::rat8::read_data(&mut d.io, 4)?;
         ratdws::rat8::write_data(&mut d.io, 4, &now)?;

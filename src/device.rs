@@ -1,5 +1,5 @@
 //! Operations on a mouse, and the protocol of the R.A.T. DWS: 9-byte feature reports, id 0x0C.
-//! A reply is ready when its first byte is 0xB0 (0xB1 means busy). See `rat8` for the other mouse.
+//! A reply is ready when its first byte is 0xB0 (0xB1 means busy). See `rat8` for the R.A.T. 6+ and 8+.
 use crate::hid::Transport;
 use crate::model::{self, Mouse, Profile, DATA_LEN, NAME_OFFSET, SLOT_LEN};
 use crate::rat8;
@@ -32,7 +32,7 @@ const REPORT_ID: u8 = 0x0C;
 const REPORT_LEN: usize = 9;
 type Report = [u8; REPORT_LEN];
 pub(crate) const READY: u8 = 0xB0;
-/// What fits in the 8+'s macro report, which the original's firmware tool puts at 2053 bytes.
+/// What fits in the 6+ and 8+'s macro report, which the original's firmware tools put at 2053 bytes.
 const RAT8_MAX_MACRO: usize = 2053 - 4;
 const READ_OK: u8 = 0xC0;
 const WRITE_OK: u8 = 0xC1;
@@ -95,17 +95,17 @@ impl<T: Transport> Device<T> {
     pub fn dongle_firmware(&mut self) -> Result<Option<u8>> {
         match self.mouse {
             Mouse::Dws => Ok(Some(self.command("dongle firmware", &[0xC4, 8], |_| true)?[3])),
-            Mouse::Rat8 => Ok(None),
+            Mouse::Rat6 | Mouse::Rat8 => Ok(None),
         }
     }
     pub fn mouse_firmware(&mut self) -> Result<u8> {
         match self.mouse {
             Mouse::Dws => Ok(self.command("mouse firmware", &[0xC4, 8, 2], |_| true)?[3]),
-            Mouse::Rat8 => rat8::firmware(&mut self.io),
+            Mouse::Rat6 | Mouse::Rat8 => rat8::firmware(&mut self.io),
         }
     }
     pub fn selected_slot(&mut self) -> Result<u8> {
-        if self.mouse == Mouse::Rat8 {
+        if self.mouse != Mouse::Dws {
             return rat8::selected_slot(&mut self.io);
         }
         let r = self.command("active profile", &[0xDD, 0x10], |r| r[1] == READ_OK && r[2] == 0x10)?;
@@ -116,7 +116,7 @@ impl<T: Transport> Device<T> {
         check_slot(slot)?;
         match self.mouse {
             Mouse::Dws => self.command("select profile", &[0xDE, 0x10, 0, 64 + slot - 1], |_| true).map(drop),
-            Mouse::Rat8 => rat8::select_slot(&mut self.io, slot),
+            Mouse::Rat6 | Mouse::Rat8 => rat8::select_slot(&mut self.io, slot),
         }
     }
     /// Makes a slot active, as when the user picks it.
@@ -124,15 +124,15 @@ impl<T: Transport> Device<T> {
         self.select_slot(slot)?;
         if self.mouse == Mouse::Dws { self.reload() } else { Ok(()) }
     }
-    /// Prepares the DWS for configuration. The 8+ needs nothing.
+    /// Prepares the DWS for configuration. The others need nothing.
     pub fn enter_ap_mode(&mut self) -> Result<()> {
         match self.mouse {
             Mouse::Dws => self.command("enter configuration mode", &[0xC4, 6, 2], |_| true).map(drop),
-            Mouse::Rat8 => Ok(()),
+            Mouse::Rat6 | Mouse::Rat8 => Ok(()),
         }
     }
     pub fn reload(&mut self) -> Result<()> {
-        if self.mouse == Mouse::Rat8 {
+        if self.mouse != Mouse::Dws {
             return rat8::reload(&mut self.io);
         }
         self.command("reload", &[0xC4, 0], |_| true)?;
@@ -141,7 +141,7 @@ impl<T: Transport> Device<T> {
     pub fn start_calibration(&mut self) -> Result<()> {
         match self.mouse {
             Mouse::Dws => self.command("calibrate", &[0xC4, 6, 7], |_| true).map(drop),
-            Mouse::Rat8 => rat8::start_calibration(&mut self.io),
+            Mouse::Rat6 | Mouse::Rat8 => rat8::start_calibration(&mut self.io),
         }
     }
 
@@ -150,7 +150,7 @@ impl<T: Transport> Device<T> {
         let m = self.mouse;
         let d = match m {
             Mouse::Dws => self.read(slot, 0, 20)?,
-            Mouse::Rat8 => rat8::read_data(&mut self.io, slot)?,
+            Mouse::Rat6 | Mouse::Rat8 => rat8::read_data(&mut self.io, slot)?,
         };
         Ok(SlotInfo { name: self.profile_name(slot)?, dpi: m.read_dpi(&d), lift: d[m.lift_offset()], angle: d[m.angle_offset()] as i8 })
     }
@@ -201,7 +201,7 @@ impl<T: Transport> Device<T> {
         }
     }
 
-    /// Reads the slot again and compares, for the 8+. A reply can be left over from before the write, so look twice.
+    /// Reads the slot again and compares, for the 6+ and 8+. A reply can be left over from before the write, so look twice.
     fn verify_rat8(&mut self, slot: u8, data: &[u8]) -> Result<()> {
         let mut bad = 0;
         for _ in 0..2 {
@@ -215,7 +215,7 @@ impl<T: Transport> Device<T> {
     }
 
     pub fn write_macro(&mut self, index: u8, data: &[u8]) -> Result<()> {
-        if self.mouse == Mouse::Rat8 {
+        if self.mouse != Mouse::Dws {
             return rat8::write_macro(&mut self.io, index, data);
         }
         self.command("select macro", &[0xC4, 0x0B, index, 1], |_| true)?;
@@ -234,7 +234,7 @@ impl<T: Transport> Device<T> {
 
     pub fn profile_name(&mut self, slot: u8) -> Result<String> {
         check_slot(slot)?;
-        if self.mouse == Mouse::Rat8 {
+        if self.mouse != Mouse::Dws {
             return Ok(rat8::decode_name(&rat8::read_name(&mut self.io, slot)?));
         }
         let len = self.read(slot, NAME_OFFSET, 1)?[0] as usize;
@@ -249,7 +249,7 @@ impl<T: Transport> Device<T> {
         check_slot(slot)?;
         match self.mouse {
             Mouse::Dws => self.write_verified(slot, NAME_OFFSET, &model::encode_name(name, Mouse::Dws)),
-            Mouse::Rat8 => rat8::write_name(&mut self.io, slot, &rat8::encode_name(name)),
+            Mouse::Rat6 | Mouse::Rat8 => rat8::write_name(&mut self.io, slot, &rat8::encode_name(name)),
         }
     }
 
@@ -260,13 +260,13 @@ impl<T: Transport> Device<T> {
             return Err(Error::Invalid(format!("This profile is for a {}, not a {}", profile.mouse.spec().name, self.mouse.spec().name)));
         }
         let macros = profile.encode_macros(slot);
-        if self.mouse == Mouse::Rat8 && macros.iter().any(|m| m.1.len() > RAT8_MAX_MACRO) {
-            return Err(Error::Invalid("A macro in this profile is too long for the R.A.T. 8+".into()));
+        if self.mouse != Mouse::Dws && macros.iter().any(|m| m.1.len() > RAT8_MAX_MACRO) {
+            return Err(Error::Invalid(format!("A macro in this profile is too long for the {}", self.mouse.spec().name)));
         }
         progress("Reading current settings");
         let mut data = match self.mouse {
             Mouse::Dws => self.read(slot, 0, DATA_LEN)?,
-            Mouse::Rat8 => rat8::read_data(&mut self.io, slot)?,
+            Mouse::Rat6 | Mouse::Rat8 => rat8::read_data(&mut self.io, slot)?,
         };
         profile.encode_data(&mut data);
         progress("Writing profile name");
@@ -276,7 +276,7 @@ impl<T: Transport> Device<T> {
             self.write_macro(*index, bytes)?;
         }
         progress("Writing settings");
-        if self.mouse == Mouse::Rat8 {
+        if self.mouse != Mouse::Dws {
             rat8::write_data(&mut self.io, slot, &data)?;
             // Compare before the mouse starts using the slot, but let it do so either way.
             let check = self.verify_rat8(slot, &data);
@@ -297,7 +297,7 @@ impl<T: Transport> Device<T> {
 
     pub fn clear(&mut self, slot: u8) -> Result<()> {
         check_slot(slot)?;
-        if self.mouse == Mouse::Rat8 {
+        if self.mouse != Mouse::Dws {
             return rat8::clear(&mut self.io, slot);
         }
         let mut data = model::FACTORY_DATA.to_vec();
@@ -374,7 +374,7 @@ impl<T: Transport> Device<T> {
         for (i, s) in b.slots.iter().enumerate() {
             let slot = i as u8 + 1;
             progress(&format!("Restoring profile {slot} of 4"));
-            if self.mouse == Mouse::Rat8 {
+            if self.mouse != Mouse::Dws {
                 let (data, name) = s.split_at(model::RAT8_DATA_LEN);
                 rat8::write_name(&mut self.io, slot, name)?;
                 rat8::write_data(&mut self.io, slot, data)?;
