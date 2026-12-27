@@ -1,5 +1,5 @@
 # Tests and builds every push to main and every pull request.
-# Pushing a tag such as v1.1.0 also publishes a release with the AppImage.
+# Pushing a tag such as v1.1.0 also publishes a release with the AppImage and the .deb package.
 name: CI
 
 on:
@@ -36,8 +36,8 @@ jobs:
       # Never add --ignored here: the ignored tests need a real mouse.
       - run: cargo test --locked
 
-  appimage:
-    name: Build AppImage
+  package:
+    name: Build AppImage and .deb
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -47,24 +47,36 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            target/appimage/cargo
-            target/appimage/build
-            target/appimage/tools
-          key: appimage-${{ hashFiles('Cargo.lock', 'dist/appimage.sh') }}
+            target/package/cargo
+            target/package/build
+            target/package/tools
+          key: package-${{ hashFiles('Cargo.lock', 'dist/compile.sh', 'dist/appimage.sh') }}
       - run: dist/appimage.sh
+      - run: dist/deb.sh
       - name: Check that the AppImage runs
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          app=target/appimage/ratdws-$version-x86_64.AppImage
+          app=target/package/ratdws-$version-x86_64.AppImage
           test "$("$app" --appimage-extract-and-run --version)" = "ratdws $version"
           "$app" --appimage-extract-and-run check data/default.pr0
           "$app" --appimage-extract-and-run check data/default-rat8.pr0
+      - name: Check that the .deb installs, runs and uninstalls
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends "./target/package/ratdws_${version}_amd64.deb"
+          test "$(/usr/bin/ratdws --version)" = "ratdws $version"
+          test -f /usr/lib/udev/rules.d/70-ratdws.rules
+          sudo apt-get remove -qy ratdws
+          test ! -e /usr/bin/ratdws
+      - name: Collect the release files
+        run: |
           mkdir release
-          cp "$app" dist/70-ratdws.rules release/
+          cp target/package/*.AppImage target/package/*.deb dist/70-ratdws.rules release/
           cd release && sha256sum -- * > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ratdws-appimage
+          name: ratdws-packages
           path: release/
           if-no-files-found: error
           retention-days: 14
@@ -72,7 +84,7 @@ jobs:
   release:
     name: Publish release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [test, appimage]
+    needs: [test, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -80,7 +92,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ratdws-appimage
+          name: ratdws-packages
           path: release
       - name: Check that the tag matches the version in Cargo.toml
         run: test -f "release/ratdws-${GITHUB_REF_NAME#v}-x86_64.AppImage"

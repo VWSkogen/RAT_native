@@ -8,6 +8,16 @@ tested against a simulated mouse. Save a backup first (Support page), and try a 
 
 ## Install
 
+### Debian, Ubuntu and relatives
+
+Download the `.deb` file from the Releases page (64-bit x86, Debian 11 / Ubuntu 20.04 or newer), then:
+
+```
+sudo apt install ./ratdws_*_amd64.deb
+```
+
+This also installs the udev rule. If the mouse still cannot be used, unplug it or its dongle and plug it in again.
+
 ### AppImage
 
 Download the `.AppImage` file from the Releases page (64-bit x86, glibc 2.31 or newer), then:
@@ -81,9 +91,9 @@ cargo test --test hardware -- --ignored --exact rewriting_the_same_bytes_is_ackn
 cargo test --test hardware -- --ignored --exact rat8_rewriting_the_same_settings_is_acknowledged # 8+
 ```
 
-`dist/appimage.sh` builds the AppImage. It needs Docker.
+`dist/appimage.sh` builds the AppImage and `dist/deb.sh` the Debian package. Both need Docker.
 
-GitHub Actions tests every push to `main` and every pull request with simulated mice only, and builds the AppImage.
+GitHub Actions tests every push to `main` and every pull request with simulated mice only, and builds the AppImage and the `.deb`.
 To release, set the version in `Cargo.toml`, run `cargo test` to update `Cargo.lock`, commit, and push a matching tag
 such as `v1.1.0`.
 
