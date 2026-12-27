@@ -1,0 +1,268 @@
+mod gui;
+
+use ratdws::device::Device;
+use ratdws::hid::{self, Event, Hidraw};
+use ratdws::model::Mouse;
+use ratdws::settings::Feature;
+use ratdws::{keys, model, store};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+const HELP: &str = "\
+ratdws - configure a Mad Catz R.A.T. DWS or R.A.T. 8+ mouse on Linux
+
+Run without arguments to open the window. Commands:
+
+  ratdws info                     firmware versions, active profile, slot names, sensor settings
+  ratdws select SLOT              make profile slot 1-4 active
+  ratdws check FILE.pr0           show what a profile file contains; does not touch the mouse
+  ratdws apply FILE.pr0 SLOT      send a profile to a slot and make it active
+  ratdws clear SLOT               reset one slot to default buttons and settings
+  ratdws factory-reset            reset all four slots
+  ratdws lift 0|1|2|3             lift height: 0 dynamic, 1 calibrated, 2 = 2 mm, 3 = 3 mm
+  ratdws angle DEGREES            sensor angle, -30 to 30
+  ratdws calibrate                calibrate the sensor to your surface
+  ratdws backup FILE              save all four slots from the mouse
+  ratdws restore FILE             write a backup to the mouse (macros are not included)
+  ratdws presets                  list the built-in commands
+  ratdws watch                    print profile, DPI and sleep events until Ctrl+C
+
+Options:
+  --yes            do not ask before clear, factory-reset and restore
+  --mouse dws|8+   which mouse to use, when both are plugged in
+  --device PATH    use this hidraw node instead of searching
+
+A profile or backup only works with the kind of mouse it was made for.
+";
+
+type Res<T> = Result<T, Box<dyn std::error::Error>>;
+
+pub fn locate(mouse: Mouse) -> Result<PathBuf, String> {
+    hid::find(mouse).ok_or_else(|| format!("{} not found. Plug {} into a USB port.", mouse.spec().name, if mouse.spec().wireless { "its dongle" } else { "it" }))
+}
+
+/// The mouse to use when a command does not imply one.
+fn choose(wanted: Option<Mouse>) -> Result<(Mouse, PathBuf), String> {
+    if let Some(m) = wanted {
+        return Ok((m, locate(m)?));
+    }
+    let mut all = hid::find_all();
+    match all.len() {
+        0 => Err("No supported mouse found. Plug in a R.A.T. DWS dongle or a R.A.T. 8+.".into()),
+        1 => Ok(all.remove(0)),
+        _ => Err("More than one mouse is plugged in. Add --mouse dws or --mouse 8+.".into()),
+    }
+}
+
+pub fn open(mouse: Mouse, path: &Path) -> Result<Device<Hidraw>, String> {
+    Hidraw::open(path).map(|io| Device::new(io, mouse)).map_err(|e| match e.kind() {
+        std::io::ErrorKind::PermissionDenied => format!("No permission to use {}. Install the udev rule (see README) and plug the mouse or dongle in again.", path.display()),
+        _ => format!("{}: {e}", path.display()),
+    })
+}
+
+fn confirm(question: &str, yes: bool) -> Res<()> {
+    if yes {
+        return Ok(());
+    }
+    eprint!("{question} [y/N] ");
+    let mut s = String::new();
+    std::io::stdin().read_line(&mut s)?;
+    if s.trim().eq_ignore_ascii_case("y") { Ok(()) } else { Err("Cancelled".into()) }
+}
+
+/// Starts calibration and waits for the mouse to report the result.
+pub fn calibrate(path: &Path, dev: &mut Device<Hidraw>) -> Result<(), String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let (p, mouse) = (path.to_owned(), dev.mouse);
+    std::thread::spawn(move || {
+        let end = Instant::now() + Duration::from_secs(60);
+        let _ = hid::read_events(&p, mouse, |e| match e {
+            Some(Event::CalibrationSucceeded) => tx.send(true).is_err(),
+            Some(Event::CalibrationFailed) => tx.send(false).is_err(),
+            _ => Instant::now() < end,
+        });
+    });
+    std::thread::sleep(Duration::from_millis(50)); // let the listener open the device first
+    dev.exclusive(|d| d.start_calibration()).map_err(|e| e.to_string())?;
+    match rx.recv_timeout(Duration::from_secs(60)) {
+        Ok(true) => dev.exclusive(|d| d.set_lift_height(1)).map_err(|e| e.to_string()),
+        Ok(false) => Err("Calibration failed. Try again, moving the mouse at a constant speed.".into()),
+        Err(_) => Err("The mouse did not report a calibration result.".into()),
+    }
+}
+
+fn check(path: &Path) -> Res<()> {
+    let p = store::load(path)?;
+    println!("Profile: {}\nMade for: {}", p.name, p.mouse.spec().name);
+    let s = &p.settings;
+    for (i, d) in s.dpi.iter().enumerate() {
+        println!("DPI level {}: {} x {}", i + 1, d.x, d.y);
+    }
+    println!("Precision aim: {} x {}", s.precision.x, s.precision.y);
+    println!("Polling rate: {} Hz, angle snapping {}", s.poll_rate, if s.angle_snap { "on" } else { "off" });
+    for (i, b) in p.mouse.buttons().iter().enumerate() {
+        let feature = Feature::ALL.into_iter().find(|f| s.feature(*f) == Some(i));
+        match (p.command_for(i), feature) {
+            (Some(c), _) => println!("{:<20} {} ({})", b.name, c.name, match c.kind(p.mouse) {
+                Some(model::Kind::Macro) => "macro",
+                Some(_) => "keys",
+                None => "empty, ignored",
+            }),
+            (None, Some(f)) => println!("{:<20} {}", b.name, f.label()),
+            _ => {}
+        }
+    }
+    if p.mouse.spec().lighting {
+        let l = &s.lighting;
+        let zones = l.zones.map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));
+        println!("Lighting: {}, {} s, brightness {}, zones {}", l.effect.label(), l.speed as f32 / 1000.0, l.brightness, zones.join(" "));
+    }
+    if p.loses_left_click() {
+        println!("Warning: the left button will no longer click.");
+    }
+    Ok(())
+}
+
+fn run(mut args: Vec<String>) -> Res<()> {
+    let yes = args.iter().position(|a| a == "--yes").map(|i| args.remove(i)).is_some();
+    let device = match args.iter().position(|a| a == "--device") {
+        Some(i) if i + 1 < args.len() => {
+            args.remove(i);
+            Some(PathBuf::from(args.remove(i)))
+        }
+        Some(_) => return Err("--device needs a path".into()),
+        None => None,
+    };
+    let wanted = match args.iter().position(|a| a == "--mouse") {
+        Some(i) => {
+            args.remove(i);
+            let id = if i < args.len() { args.remove(i) } else { String::new() };
+            Some(Mouse::ALL.into_iter().find(|m| id.eq_ignore_ascii_case(m.spec().id)).ok_or("--mouse must be dws or 8+")?)
+        }
+        None => None,
+    };
+    let arg = |i: usize| args.get(i).map(String::as_str).ok_or_else(|| format!("Missing argument. See: ratdws help\n{}", args.join(" ")));
+    let slot = |i: usize| -> Res<u8> {
+        let n: u8 = arg(i)?.parse().map_err(|_| "The slot must be 1, 2, 3 or 4")?;
+        ratdws::device::check_slot(n)?;
+        Ok(n)
+    };
+    // `implied` is the mouse that a profile or backup was made for.
+    let connect = |implied: Option<Mouse>| -> Result<(PathBuf, Device<Hidraw>), String> {
+        if let (Some(w), Some(i)) = (wanted, implied) {
+            if w != i {
+                return Err(format!("This file is for a {}, not a {}", i.spec().name, w.spec().name));
+            }
+        }
+        let (m, p) = match &device {
+            Some(p) => (hid::identify(p).ok_or_else(|| format!("{} is not the configuration interface of a supported mouse", p.display()))?, p.clone()),
+            None => choose(wanted.or(implied))?,
+        };
+        let d = open(m, &p)?;
+        Ok((p, d))
+    };
+    let dongle = || connect(None);
+    let say = |s: &str| eprintln!("{s}...");
+    match arg(0)? {
+        "help" | "--help" | "-h" => print!("{HELP}"),
+        "--version" => println!("ratdws {}", env!("CARGO_PKG_VERSION")),
+        "check" => check(Path::new(arg(1)?))?,
+        "presets" => {
+            for p in store::presets() {
+                let keys: Vec<_> = p.command.press.iter().map(keys::describe).collect();
+                println!("{:<10} {:<32} {}", p.group, p.command.name, keys.join(", "));
+            }
+        }
+        "info" => {
+            let (path, mut d) = dongle()?;
+            d.exclusive(|d| {
+                println!("Mouse:           {}", d.mouse.spec().name);
+                println!("Device:          {}", path.display());
+                if let Some(v) = d.dongle_firmware()? {
+                    println!("Dongle firmware: {v}");
+                }
+                println!("Mouse firmware:  {}", d.mouse_firmware()?);
+                println!("Active profile:  {}", d.selected_slot()?);
+                for s in 1..=4 {
+                    let i = d.slot_info(s)?;
+                    let dpi = i.dpi.map(|(x, y)| if x == y { x.to_string() } else { format!("{x}x{y}") });
+                    println!("Slot {s}: {:<29} DPI {}, lift {}, angle {}", i.name, dpi.join("/"), i.lift, i.angle);
+                }
+                Ok(())
+            })?;
+        }
+        "select" => {
+            let s = slot(1)?;
+            dongle()?.1.exclusive(|d| d.activate(s))?;
+            println!("Profile {s} is active");
+        }
+        "apply" => {
+            let (p, s) = (store::load(Path::new(arg(1)?))?, slot(2)?);
+            if p.loses_left_click() {
+                confirm("This profile stops the left button from clicking. Continue?", yes)?;
+            }
+            connect(Some(p.mouse))?.1.exclusive(|d| d.apply(s, &p, say))?;
+            println!("Applied \"{}\" to slot {s}", p.name);
+        }
+        "clear" => {
+            let s = slot(1)?;
+            confirm(&format!("Reset profile slot {s} on the mouse?"), yes)?;
+            dongle()?.1.exclusive(|d| { d.clear(s)?; d.reload() })?;
+            println!("Slot {s} cleared");
+        }
+        "factory-reset" => {
+            confirm("Reset all four profiles on the mouse?", yes)?;
+            dongle()?.1.exclusive(|d| d.factory_reset(say))?;
+            println!("Mouse reset");
+        }
+        "lift" => {
+            let v = arg(1)?.parse().map_err(|_| "Lift height must be 0 to 3")?;
+            dongle()?.1.exclusive(|d| d.set_lift_height(v))?;
+        }
+        "angle" => {
+            let v = arg(1)?.parse().map_err(|_| "Angle must be between -30 and 30")?;
+            dongle()?.1.exclusive(|d| d.set_angle(v))?;
+        }
+        "calibrate" => {
+            let (path, mut d) = dongle()?;
+            println!("Move the mouse at a constant speed over the surface until this finishes.");
+            calibrate(&path, &mut d)?;
+            println!("Calibration succeeded");
+        }
+        "backup" => {
+            let file = PathBuf::from(arg(1)?);
+            if file.exists() {
+                confirm(&format!("{} exists. Overwrite it?", file.display()), yes)?;
+            }
+            store::save_backup(&file, &dongle()?.1.exclusive(|d| d.backup(say))?)?;
+            println!("Saved {}", file.display());
+        }
+        "restore" => {
+            let b = store::load_backup(Path::new(arg(1)?))?;
+            confirm("Overwrite all four profiles on the mouse with this backup?", yes)?;
+            connect(Some(b.mouse))?.1.exclusive(|d| d.restore(&b, say))?;
+            println!("Backup restored");
+        }
+        "watch" => {
+            let (path, d) = dongle()?;
+            hid::read_events(&path, d.mouse, |e| {
+                if let Some(e) = e {
+                    println!("{e:?}");
+                }
+                true
+            })?
+        }
+        other => return Err(format!("Unknown command: {other}. See: ratdws help").into()),
+    }
+    Ok(())
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let r = if args.is_empty() { gui::run().map_err(Into::into) } else { run(args) };
+    if let Err(e) = r {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}

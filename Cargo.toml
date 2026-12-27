@@ -1,0 +1,27 @@
+[package]
+name = "ratdws"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Linux configuration tool for the Mad Catz R.A.T. DWS and R.A.T. 8+ mice"
+
+[lib]
+name = "ratdws"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ratdws"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+roxmltree = "0.20"
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+rfd = "0.15"
+
+[profile.release]
+strip = true
+
+[features]
+# Development aid, see App::screenshots.
+screenshot = []

@@ -1,0 +1,149 @@
+Shortcuts	SCROLL CLICK	Middle click of the scroll wheel	0	0:m:9:3:1:0,1:m:9:3:1:0,2:m:9:3:0:0
+Shortcuts	Back	Goes back a browser page	0	0:m:9:4:1:0,1:m:9:4:1:0,2:m:9:4:0:0
+Shortcuts	Forwards	Goes forwards a browser page	0	0:m:9:5:1:0,1:m:9:5:1:0,2:m:9:5:0:0
+Shortcuts	Cut	Cuts highlighted items and places them on the clipboard	0	0:k:7:224:1:0,0:k:7:27:1:0,0:k:7:27:0:0,0:k:7:224:0:0
+Shortcuts	Copy	Copies highlighted items to the clipboard	0	0:k:7:224:1:0,0:k:7:6:1:0,0:k:7:6:0:0,0:k:7:224:0:0
+Shortcuts	Paste	Pastes items from the clipboard to the designated area	0	0:k:7:224:1:0,0:k:7:25:1:0,0:k:7:25:0:0,0:k:7:224:0:0
+Shortcuts	Left Click	Left mouse button	0	0:m:9:1:1:0,1:m:9:1:1:0,2:m:9:1:0:0
+Shortcuts	Right Click	Right mouse button	0	0:m:9:2:1:0,1:m:9:2:1:0,2:m:9:2:0:0
+Shortcuts	Maximize Window	Makes the selected window fullscreen	0	0:k:7:227:1:0,0:k:7:82:1:0,0:k:7:82:0:0,0:k:7:227:0:0
+Shortcuts	Minimize Window	Minimizes the selected window to the taskbar	0	0:k:7:227:1:0,0:k:7:81:1:0,0:k:7:81:0:0,0:k:7:227:0:0
+Shortcuts	Undo	Undo the last action in a program	0	0:k:7:224:1:0,0:k:7:29:1:0,0:k:7:29:0:0,0:k:7:224:0:0
+Shortcuts	Redo	Redo the last action in a program	0	0:k:7:224:1:0,0:k:7:28:1:0,0:k:7:28:0:0,0:k:7:224:0:0
+Shortcuts	Show Desktop	Minimize all open programs and folders	0	0:k:7:227:1:0,0:k:7:7:1:0,0:k:7:7:0:0,0:k:7:227:0:0
+Shortcuts	Bookmark URL	Add the current web page to favourites	0	0:k:7:224:1:0,0:k:7:7:1:0,0:k:7:7:0:0,0:k:7:224:0:0
+Shortcuts	New Tab	Open a new tab in the web browser	0	0:k:7:224:1:0,0:k:7:23:1:0,0:k:7:23:0:0,0:k:7:224:0:0
+Shortcuts	Highlight URL	Highlights the address bar	0	0:k:7:226:1:0,0:k:7:7:1:0,0:k:7:7:0:0,0:k:7:226:0:0
+Shortcuts	Reply	Reply to an email	0	0:k:7:224:1:0,0:k:7:21:1:0,0:k:7:21:0:0,0:k:7:224:0:0
+Shortcuts	Reply to All	Reply to all on an email	0	0:k:7:224:1:0,0:k:7:225:1:0,0:k:7:21:1:0,0:k:7:21:0:0,0:k:7:225:0:0,0:k:7:224:0:0
+Shortcuts	Forward Message	Forward an email message	0	0:k:7:224:1:0,0:k:7:9:1:0,0:k:7:9:0:0,0:k:7:224:0:0
+Shortcuts	Send	Send email message	0	0:k:7:224:1:0,0:k:7:40:1:0,0:k:7:40:0:0,0:k:7:224:0:0
+Shortcuts	Open	Open an existing document	0	0:k:7:224:1:0,0:k:7:18:1:0,0:k:7:18:0:0,0:k:7:224:0:0
+Shortcuts	New	Create a new document or message	0	0:k:7:224:1:0,0:k:7:17:1:0,0:k:7:17:0:0,0:k:7:224:0:0
+Shortcuts	Save	Save your work progress	0	0:k:7:224:1:0,0:k:7:22:1:0,0:k:7:22:0:0,0:k:7:224:0:0
+Shortcuts	Previous Browser Tab	Switch to the previous browser tab	0	0:k:7:224:1:0,0:k:7:225:1:0,0:k:7:43:1:0,0:k:7:43:0:0,0:k:7:225:0:0,0:k:7:224:0:0
+Shortcuts	Next Browser Tab	Switch to the next browser tab	0	0:k:7:224:1:0,0:k:7:43:1:0,0:k:7:43:0:0,0:k:7:224:0:0
+Shortcuts	Maximize Window Left	Snap the selected window to the left half of the screen	0	0:k:7:227:1:0,0:k:7:80:1:0,0:k:7:80:0:0,0:k:7:227:0:0
+Shortcuts	Maximize Window Right	Snap the selected window to the right half of the screen	0	0:k:7:227:1:0,0:k:7:79:1:0,0:k:7:79:0:0,0:k:7:227:0:0
+Shortcuts	Play/Pause	Play or pause a media file	0	0:c:12:205:1:0
+Shortcuts	Next Track	Skip to next media file	0	0:c:12:181:1:0
+Shortcuts	Previous Track	Skip to previous media file	0	0:c:12:182:1:0
+Shortcuts	Volume +	Increase master volume	0	0:c:12:233:1:0
+Shortcuts	Volume -	Decrease master volume	0	0:c:12:234:1:0
+Shortcuts	Aero 3D Flip	Press and hold this button, and use the scroll wheel to cycle through open windows	0	0:k:7:227:1:0,0:k:7:43:1:0,0:k:7:43:0:0,1:k:7:227:1:0,1:k:7:227:0:0,2:k:7:227:0:0
+Shortcuts	Zoom In	Zoom in on a document or web page	0	0:k:7:224:1:0,0:m:1:56:1:0,0:k:7:224:0:0
+Shortcuts	Zoom Out	Zoom out on a document or web page	0	0:k:7:224:1:0,0:m:1:56:255:0,0:k:7:224:0:0
+Shortcuts	Close Browser Tab	Closes the current browser tab	0	0:k:7:224:1:0,0:k:7:26:1:0,0:k:7:26:0:0,0:k:7:224:0:0
+Shortcuts	Clear History	Open the clear browsing history window	0	0:k:7:224:1:0,0:k:7:225:1:0,0:k:7:76:1:0,0:k:7:76:0:0,0:k:7:225:0:0,0:k:7:224:0:0
+Shortcuts	Downloads	Open the download history in the browser	0	0:k:7:224:1:0,0:k:7:13:1:0,0:k:7:13:0:0,0:k:7:224:0:0
+Shortcuts	History	Open the browsing history in your browser	0	0:k:7:224:1:0,0:k:7:11:1:0,0:k:7:11:0:0,0:k:7:224:0:0
+Shortcuts	Print	Print the current web page or document	0	0:k:7:224:1:0,0:k:7:19:1:0,0:k:7:19:0:0,0:k:7:224:0:0
+Shortcuts	Screenshot Display	Take a screenshot of the active display and copy to the clipboard	0	0:k:7:70:1:0
+Shortcuts	Screenshot App	Take a screenshot of the active app or window and copy to clipboard	0	0:k:7:226:1:0,0:k:7:70:1:0,0:k:7:70:0:0,0:k:7:226:0:0
+Shortcuts	Select All	Select all content in a document or window	0	0:k:7:224:1:0,0:k:7:4:1:0,0:k:7:4:0:0,0:k:7:224:0:0
+Shortcuts	Start Menu	Show the Windows start menu	0	0:k:7:227:1:0
+Shortcuts	Scroll Up	Mouse wheel up	0	0:m:1:56:1:0,1:m:1:56:1:0
+Shortcuts	Scroll Down	Scroll wheel down	0	0:m:1:56:255:0,1:m:1:56:255:0
+Shortcuts	Minimize All	Minimize all open windows	0	0:k:7:227:1:0,0:k:7:16:1:0,0:k:7:16:0:0,0:k:7:227:0:0
+Shortcuts	Close	Close the current document or web page	0	0:k:7:226:1:0,0:k:7:61:1:0,0:k:7:61:0:0,0:k:7:226:0:0
+Shortcuts	Save As	Save a new intance of a file	0	0:k:7:224:1:0,0:k:7:225:1:0,0:k:7:22:1:0,0:k:7:22:0:0,0:k:7:225:0:0,0:k:7:224:0:0
+Shortcuts	Reload	Reload the current web page	0	0:k:7:224:1:0,0:k:7:21:1:0,0:k:7:21:0:0,0:k:7:224:0:0
+Shortcuts	Win 10 - Cortana (Voice)	Search the web and windows with Cortana	0	0:k:7:227:1:0,0:k:7:6:1:0,0:k:7:6:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Cortana (Text)	Search the web and windows with Cortana	0	0:k:7:227:1:0,0:k:7:22:1:0,0:k:7:22:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Device Manager	Open Device Manager	0	0:k:7:227:1:0,0:k:7:72:1:0,0:k:7:72:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Game Bar	Opens the Windows 10 Game Bar	0	0:k:7:227:1:0,0:k:7:10:1:0,0:k:7:10:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Launch App 1	Launch the first app on your taskbar	0	0:k:7:227:1:0,0:k:7:30:1:0,0:k:7:30:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Launch App 2	Launch the second app on your taskbar	0	0:k:7:227:1:0,0:k:7:31:1:0,0:k:7:31:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Launch App 3	Launch the third app on your taskbar	0	0:k:7:227:1:0,0:k:7:32:1:0,0:k:7:32:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Launch App 4	Launch the fourth app on your taskbar	0	0:k:7:227:1:0,0:k:7:33:1:0,0:k:7:33:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Launch App 5	Launch the fifth app on your taskbar	0	0:k:7:227:1:0,0:k:7:34:1:0,0:k:7:34:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Quick Link Menu	Open Start Button context menu	0	0:k:7:227:1:0,0:k:7:27:1:0,0:k:7:27:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Run	Open the run dialogue box	0	0:k:7:227:1:0,0:k:7:21:1:0,0:k:7:21:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Screenshot	Take a screenshot and save it to the pictures folder	0	0:k:7:227:1:0,0:k:7:70:1:0,0:k:7:70:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Settings	Open Windows 10 settings	0	0:k:7:227:1:0,0:k:7:12:1:0,0:k:7:12:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - Task Manager	Open Task Manager	0	0:k:7:224:1:0,0:k:7:225:1:0,0:k:7:41:1:0,0:k:7:41:0:0,0:k:7:225:0:0,0:k:7:224:0:0
+Shortcuts	Win 10 - Task View	View all active apps and windows.	0	0:k:7:227:1:0,0:k:7:43:1:0,0:k:7:43:0:0,0:k:7:227:0:0
+Shortcuts	Win 10 - File Explorer	Open File Explorer	0	0:k:7:227:1:0,0:k:7:8:1:0,0:k:7:8:0:0,0:k:7:227:0:0
+Keys	Q	The Q key	0	0:k:7:20:1:0
+Keys	W	The W key	0	0:k:7:26:1:0
+Keys	E	The E key	0	0:k:7:8:1:0
+Keys	R	The R key	0	0:k:7:21:1:0
+Keys	T	The T key	0	0:k:7:23:1:0
+Keys	Y	The Y key	0	0:k:7:28:1:0
+Keys	U	The U key	0	0:k:7:24:1:0
+Keys	I	The I key	0	0:k:7:12:1:0
+Keys	O	The O key	0	0:k:7:18:1:0
+Keys	P	The P key	0	0:k:7:19:1:0
+Keys	A	The A key	0	0:k:7:4:1:0
+Keys	S	The S key	0	0:k:7:22:1:0
+Keys	D	The D key	0	0:k:7:7:1:0
+Keys	F	The F key	0	0:k:7:9:1:0
+Keys	G	The G key	0	0:k:7:10:1:0
+Keys	H	The H key	0	0:k:7:11:1:0
+Keys	J	The J key	0	0:k:7:13:1:0
+Keys	K	The K key	0	0:k:7:14:1:0
+Keys	L	The L key	0	0:k:7:15:1:0
+Keys	Z	The Z key	0	0:k:7:29:1:0
+Keys	X	The X key	0	0:k:7:27:1:0
+Keys	C	The C key	0	0:k:7:6:1:0
+Keys	V	The V key	0	0:k:7:25:1:0
+Keys	B	The B key	0	0:k:7:5:1:0
+Keys	N	The N key	0	0:k:7:17:1:0
+Keys	M	The M key	0	0:k:7:16:1:0
+Keys	1	The 1 key	0	0:k:7:30:1:0
+Keys	2	The 2 key	0	0:k:7:31:1:0
+Keys	3	The 3 key	0	0:k:7:32:1:0
+Keys	4	The 4 key	0	0:k:7:33:1:0
+Keys	5	The 5 key	0	0:k:7:34:1:0
+Keys	6	The 6 key	0	0:k:7:35:1:0
+Keys	7	The 7 key	0	0:k:7:36:1:0
+Keys	8	The 8 key	0	0:k:7:37:1:0
+Keys	9	The 9 key	0	0:k:7:38:1:0
+Keys	0	The 0 key	0	0:k:7:39:1:0
+Keys	Hyphen	The Hyphen key	0	0:k:7:45:1:0
+Keys	Equals	The Equals key	0	0:k:7:46:1:0
+Keys	ESC	The ESC key	0	0:k:7:41:1:0
+Keys	F1	The F1 key	0	0:k:7:58:1:0
+Keys	F2	The F2 key	0	0:k:7:59:1:0
+Keys	F3	The F3 key	0	0:k:7:60:1:0
+Keys	F4	The F4 key	0	0:k:7:61:1:0
+Keys	F5	The F5 key	0	0:k:7:62:1:0
+Keys	F6	The F6 key	0	0:k:7:63:1:0
+Keys	F7	The F7 key	0	0:k:7:64:1:0
+Keys	F8	The F8 key	0	0:k:7:65:1:0
+Keys	F9	The F9 key	0	0:k:7:66:1:0
+Keys	F10	The F10 key	0	0:k:7:67:1:0
+Keys	F11	The F11 key	0	0:k:7:68:1:0
+Keys	F12	The F12 key	0	0:k:7:69:1:0
+Keys	Tilde	The ` (TILDE) key	0	0:k:7:53:1:0
+Keys	TAB	The TAB key	0	0:k:7:43:1:0
+Keys	LEFT SHIFT	The LEFT SHIFT key	0	0:k:7:225:1:0
+Keys	CTRL	The CTRL key	0	0:k:7:224:1:0
+Keys	ALT	The ALT key	0	0:k:7:226:1:0
+Keys	SPACEBAR	The SPACEBAR	0	0:k:7:44:1:0
+Keys	BACKSPACE	The BACKSPACE key	0	0:k:7:42:1:0
+Keys	BACK SLASH	The BACK SLASH key	0	0:k:7:100:1:0
+Keys	ENTER	The ENTER key	0	0:k:7:40:1:0
+Keys	COMMA	The COMMA key	0	0:k:7:54:1:0
+Keys	PERIOD	The PERIOD key	0	0:k:7:55:1:0
+Keys	FORWARD SLASH	The FORWARD SLASH key	0	0:k:7:56:1:0
+Keys	APOSTROPHE	The APOSTROPHE key	0	0:k:7:52:1:0
+Keys	SEMICOLON	The SEMICOLON key	0	0:k:7:51:1:0
+Keys	HASH	The HASH key	0	0:k:7:225:1:0,0:k:7:32:1:0,0:k:7:32:0:0,0:k:7:225:0:0
+Keys	LEFT BRACKET	The LEFT BRACKET key	0	0:k:7:47:1:0
+Keys	RIGHT BRACKET	The RIGHT BRACKET key	0	0:k:7:48:1:0
+Keys	INSERT	The INSERT key	0	0:k:7:73:1:0
+Keys	HOME	The HOME key	0	0:k:7:74:1:0
+Keys	DELETE	The DELETE key	0	0:k:7:76:1:0
+Keys	END	The END key	0	0:k:7:77:1:0
+Keys	PAGE UP	The PAGE UP key	0	0:k:7:75:1:0
+Keys	PAGE DOWN	The PAGE DOWN key	0	0:k:7:78:1:0
+Keys	LEFT ARROW	The LEFT key	0	0:k:7:80:1:0
+Keys	UP ARROW	The UP key	0	0:k:7:82:1:0
+Keys	RIGHT ARROW	The RIGHT key	0	0:k:7:79:1:0
+Keys	DOWN ARROW	The DOWN key	0	0:k:7:81:1:0
+Keys	RIGHT SHIFT	The RIGHT SHIFT key	0	0:k:7:229:1:0
+Keys	WINDOWS	The Windows Key	0	0:k:7:227:1:0
+Keys	APPLICATION	The Application Key	0	0:k:7:101:1:0
+Keys	PRINT SCREEN	The Print Screen key	0	0:k:7:70:1:0
+Keys	PAUSE	The Pause Key	0	0:k:7:72:1:0
