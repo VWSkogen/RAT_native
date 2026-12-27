@@ -1,6 +1,6 @@
 //! Development aid: prints random profiles, or their encoding, for comparison with the original encoder.
 //! Arguments: `input` or `output`, then `dws`, `6+` or `8+`.
-use ratdws::{model::*, settings::*};
+use ratnative::{model::*, settings::*};
 
 struct Rng(u64);
 impl Rng {

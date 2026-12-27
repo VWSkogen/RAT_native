@@ -1,10 +1,10 @@
 //! The protocol of the R.A.T. 8+ and 6+ against simulated mice, written from the Windows program's code.
-use ratdws::device::{Device, Error};
-use ratdws::hid::Transport;
-use ratdws::model::*;
-use ratdws::rat8::checksum;
-use ratdws::settings::{Effect, Feature};
-use ratdws::store;
+use ratnative::device::{Device, Error};
+use ratnative::hid::Transport;
+use ratnative::model::*;
+use ratnative::rat8::checksum;
+use ratnative::settings::{Effect, Feature};
+use ratnative::store;
 use std::collections::HashMap;
 use std::io;
 

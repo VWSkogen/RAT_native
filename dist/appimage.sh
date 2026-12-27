@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds target/package/ratdws-VERSION-x86_64.AppImage. Needs Docker and curl.
+# Builds target/package/ratNative-VERSION-x86_64.AppImage. Needs Docker and curl.
 set -eu
 cd "$(dirname "$0")/.."
 out=target/package
@@ -24,10 +24,10 @@ wait $runtime
 chmod +x "$tools/appimagetool"
 
 dir=$out/AppDir
-install -Dm 755 "$out/build/release/ratdws" "$dir/usr/bin/ratdws"
-install -Dm 644 dist/70-ratdws.rules "$dir/usr/share/ratdws/70-ratdws.rules"
-install -m 644 dist/ratdws.svg "$dir/ratdws.svg"
-sed 's/^Icon=.*/Icon=ratdws/' dist/ratdws.desktop > "$dir/ratdws.desktop"
-ln -sfn usr/bin/ratdws "$dir/AppRun"
+install -Dm 755 "$out/build/release/ratNative" "$dir/usr/bin/ratNative"
+install -Dm 644 dist/70-ratNative.rules "$dir/usr/share/ratNative/70-ratNative.rules"
+install -m 644 dist/ratNative.svg "$dir/ratNative.svg"
+sed 's/^Icon=.*/Icon=ratNative/' dist/ratNative.desktop > "$dir/ratNative.desktop"
+ln -sfn usr/bin/ratNative "$dir/AppRun"
 ARCH=x86_64 "$tools/appimagetool" --appimage-extract-and-run --no-appstream \
-    --runtime-file "$tools/runtime" "$dir" "$out/ratdws-$version-x86_64.AppImage"
+    --runtime-file "$tools/runtime" "$dir" "$out/ratNative-$version-x86_64.AppImage"

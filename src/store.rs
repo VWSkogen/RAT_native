@@ -8,7 +8,16 @@ use std::path::{Path, PathBuf};
 
 pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")).join("ratdws")
+    data_dir_in(&base.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")))
+}
+
+/// The program's folder in `base`. It was called ratdws up to version 1.1.0; such a folder is taken over.
+pub fn data_dir_in(base: &Path) -> PathBuf {
+    let (new, old) = (base.join("ratNative"), base.join("ratdws"));
+    if !new.exists() && old.is_dir() && fs::rename(&old, &new).is_err() {
+        return old;
+    }
+    new
 }
 
 /// Replaces a file in one step, so a crash cannot leave half of it.

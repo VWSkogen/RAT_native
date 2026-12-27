@@ -13,8 +13,10 @@ tested against a simulated mouse. Save a backup first (Support page), and try a 
 Download the `.deb` file from the Releases page (64-bit x86, Debian 11 / Ubuntu 20.04 or newer), then:
 
 ```
-sudo apt install ./ratdws_*_amd64.deb
+sudo apt install ./ratnative_*_amd64.deb
 ```
+
+It replaces the `ratdws` package, which is what this program was called up to version 1.1.0. Your profiles are kept.
 
 This also installs the udev rule. If the mouse still cannot be used, unplug it or its dongle and plug it in again.
 
@@ -23,14 +25,14 @@ This also installs the udev rule. If the mouse still cannot be used, unplug it o
 Download the `.AppImage` file from the Releases page (64-bit x86, glibc 2.31 or newer), then:
 
 ```
-chmod +x ratdws-*.AppImage
-./ratdws-*.AppImage          # opens the window; the commands below work too, e.g. ./ratdws-*.AppImage info
+chmod +x ratNative-*.AppImage
+./ratNative-*.AppImage          # opens the window; the commands below work too, e.g. ./ratNative-*.AppImage info
 ```
 
-If it says it has no permission to use the mouse, download `70-ratdws.rules` from the same page and install it:
+If it says it has no permission to use the mouse, download `70-ratNative.rules` from the same page and install it:
 
 ```
-sudo install -m 644 70-ratdws.rules /etc/udev/rules.d/
+sudo install -m 644 70-ratNative.rules /etc/udev/rules.d/
 sudo udevadm control --reload
 ```
 
@@ -49,7 +51,7 @@ Use `--udev` if the program says it has no permission to use the mouse.
 
 ## Use
 
-Start **Mad Catz R.A.T.** from your launcher, or run `ratdws`. The window shows the buttons, settings and profiles of
+Start **Mad Catz R.A.T.** from your launcher, or run `ratNative`. The window shows the buttons, settings and profiles of
 the mouse that is plugged in. If several are plugged in, or none, choose one at the top left.
 
 1. Pick or create a profile on the left.
@@ -66,7 +68,7 @@ A profile belongs to one kind of mouse and cannot be sent to another.
 **Import** and **Export** use the Windows program's `.pr0` files. Keep the `.xml` file of the same name next to
 the `.pr0`; it holds the DPI, lighting and other settings.
 
-`ratdws help` lists the commands for use in a terminal or script. With more than one mouse plugged in, add
+`ratNative help` lists the commands for use in a terminal or script. With more than one mouse plugged in, add
 `--mouse dws`, `--mouse 6+` or `--mouse 8+`.
 
 ## What is different from the Windows program

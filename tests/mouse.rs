@@ -1,8 +1,8 @@
 //! The R.A.T. DWS protocol against a simulated mouse that behaves like the real one was observed to.
-use ratdws::device::{Device, Error};
-use ratdws::hid::Transport;
-use ratdws::model::{Mouse as Model, *};
-use ratdws::settings::{Dpi, Feature};
+use ratnative::device::{Device, Error};
+use ratnative::hid::Transport;
+use ratnative::model::{Mouse as Model, *};
+use ratnative::settings::{Dpi, Feature};
 use std::collections::HashMap;
 use std::io;
 
@@ -167,13 +167,13 @@ fn backup_and_restore_round_trip() {
     let mut d = Mouse::new();
     d.apply(2, &sample(), |_| {}).unwrap();
     let want = d.io.mem.clone();
-    let text = ratdws::store::backup_text(&d.backup(|_| {}).unwrap());
+    let text = ratnative::store::backup_text(&d.backup(|_| {}).unwrap());
     d.factory_reset(|_| {}).unwrap();
     assert_ne!(d.io.mem, want);
     assert_eq!((d.io.mem[2][3], d.io.mem[2][113]), (0x41, 0x0A));
-    d.restore(&ratdws::store::parse_backup(&text).unwrap(), |_| {}).unwrap();
+    d.restore(&ratnative::store::parse_backup(&text).unwrap(), |_| {}).unwrap();
     assert_eq!(d.io.mem, want);
-    assert!(ratdws::store::parse_backup("00\n00\n").is_err());
+    assert!(ratnative::store::parse_backup("00\n00\n").is_err());
 }
 
 #[test]

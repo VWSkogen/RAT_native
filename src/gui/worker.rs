@@ -1,8 +1,8 @@
 //! Background threads, so slow radio traffic never freezes the window.
 use eframe::egui;
-use ratdws::hid::{self, Event};
-use ratdws::model::{Mouse, Profile};
-use ratdws::{device, store};
+use ratnative::hid::{self, Event};
+use ratnative::model::{Mouse, Profile};
+use ratnative::{device, store};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;

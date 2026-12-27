@@ -1,9 +1,9 @@
-use ratdws::model::*;
-use ratdws::settings::{Dpi, Effect, Feature, Lighting, Settings};
-use ratdws::{hid, pr0, store};
+use ratnative::model::*;
+use ratnative::settings::{Dpi, Effect, Feature, Lighting, Settings};
+use ratnative::{hid, pr0, store};
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let d = std::env::temp_dir().join(format!("ratdws-test-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("ratNative-test-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     d
 }
@@ -119,4 +119,22 @@ fn rat6_profiles_keep_their_mouse_and_limits() {
 
     let wild = Settings::from_xml("<RAT6P><DpiValues><Dpi X='16000' Y='850'/></DpiValues></RAT6P>", Mouse::Rat6).unwrap();
     assert_eq!((wild.dpi[0].x, wild.dpi[0].y), (12000, 800));
+}
+
+#[test]
+fn profiles_from_before_the_rename_are_taken_over_once() {
+    let base = scratch("rename");
+    let old = base.join("ratdws/profiles/Mine.pr0");
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::write(&old, "mine").unwrap();
+    let dir = store::data_dir_in(&base);
+    assert_eq!(dir, base.join("ratNative"));
+    assert_eq!(std::fs::read_to_string(dir.join("profiles/Mine.pr0")).unwrap(), "mine");
+    assert!(!base.join("ratdws").exists());
+
+    // An existing new folder is never replaced.
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    assert_eq!(store::data_dir_in(&base), dir);
+    assert!(dir.join("profiles/Mine.pr0").exists() && base.join("ratdws").exists());
+    std::fs::remove_dir_all(base).unwrap();
 }

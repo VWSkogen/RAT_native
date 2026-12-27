@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compiles target/package/build/release/ratdws for the AppImage and the .deb. Needs Docker.
+# Compiles target/package/build/release/ratNative for the AppImage and the .deb. Needs Docker.
 # Compiles on Debian 11, so the result runs on systems with glibc 2.31 or newer.
 set -eu
 cd "$(dirname "$0")/.."

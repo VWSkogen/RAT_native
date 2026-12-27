@@ -1,16 +1,16 @@
 [package]
-name = "ratdws"
+name = "ratNative"
 version = "1.1.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Linux configuration tool for the Mad Catz R.A.T. DWS, R.A.T. 6+ and R.A.T. 8+ mice"
 
 [lib]
-name = "ratdws"
+name = "ratnative"
 path = "src/lib.rs"
 
 [[bin]]
-name = "ratdws"
+name = "ratNative"
 path = "src/main.rs"
 
 [dependencies]

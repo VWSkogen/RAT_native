@@ -1,5 +1,5 @@
 //! Needs a real mouse: `cargo test --test hardware -- --ignored`
-use ratdws::{device::Device, hid, model::Mouse};
+use ratnative::{device::Device, hid, model::Mouse};
 
 /// R.A.T. DWS. Writes part of slot 4 back with the values it already has, so nothing changes.
 #[test]
@@ -34,9 +34,9 @@ fn rat6_rewriting_the_same_settings_is_acknowledged() {
 fn rewrite_block(mouse: Mouse) {
     let mut d = Device::new(hid::Hidraw::open(&hid::find(mouse).expect(mouse.spec().name)).unwrap(), mouse);
     d.exclusive(|d| {
-        let now = ratdws::rat8::read_data(&mut d.io, 4)?;
-        ratdws::rat8::write_data(&mut d.io, 4, &now)?;
-        assert_eq!(ratdws::rat8::read_data(&mut d.io, 4)?, now);
+        let now = ratnative::rat8::read_data(&mut d.io, 4)?;
+        ratnative::rat8::write_data(&mut d.io, 4, &now)?;
+        assert_eq!(ratnative::rat8::read_data(&mut d.io, 4)?, now);
         Ok(())
     })
     .unwrap();

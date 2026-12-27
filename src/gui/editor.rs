@@ -1,7 +1,7 @@
 //! The command and macro editor.
 use eframe::egui::{self, Event, Key, RichText};
-use ratdws::keys::{self, KEYS, MEDIA, MOUSE};
-use ratdws::model::{Action, Command, Kind, MAX_ACTIONS};
+use ratnative::keys::{self, KEYS, MEDIA, MOUSE};
+use ratnative::model::{Action, Command, Kind, MAX_ACTIONS};
 use std::time::Instant;
 
 pub enum Outcome {
@@ -141,7 +141,7 @@ impl Editor {
                 if ui.button("Cancel").clicked() {
                     out = Outcome::Cancel;
                 }
-                if self.command.kind(ratdws::model::Mouse::Dws) == Some(Kind::Keys) {
+                if self.command.kind(ratnative::model::Mouse::Dws) == Some(Kind::Keys) {
                     ui.weak("Sent as one key combination, held while the button is held.");
                 }
             });

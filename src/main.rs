@@ -1,31 +1,31 @@
 mod gui;
 
-use ratdws::device::Device;
-use ratdws::hid::{self, Event, Hidraw};
-use ratdws::model::Mouse;
-use ratdws::settings::Feature;
-use ratdws::{keys, model, store};
+use ratnative::device::Device;
+use ratnative::hid::{self, Event, Hidraw};
+use ratnative::model::Mouse;
+use ratnative::settings::Feature;
+use ratnative::{keys, model, store};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const HELP: &str = "\
-ratdws - configure a Mad Catz R.A.T. DWS, 6+ or 8+ mouse on Linux
+ratNative - configure a Mad Catz R.A.T. DWS, 6+ or 8+ mouse on Linux
 
 Run without arguments to open the window. Commands:
 
-  ratdws info                     firmware versions, active profile, slot names, sensor settings
-  ratdws select SLOT              make profile slot 1-4 active
-  ratdws check FILE.pr0           show what a profile file contains; does not touch the mouse
-  ratdws apply FILE.pr0 SLOT      send a profile to a slot and make it active
-  ratdws clear SLOT               reset one slot to default buttons and settings
-  ratdws factory-reset            reset all four slots
-  ratdws lift 0|1|2|3             lift height: 0 dynamic, 1 calibrated, 2 = 2 mm, 3 = 3 mm
-  ratdws angle DEGREES            sensor angle, -30 to 30
-  ratdws calibrate                calibrate the sensor to your surface
-  ratdws backup FILE              save all four slots from the mouse
-  ratdws restore FILE             write a backup to the mouse (macros are not included)
-  ratdws presets                  list the built-in commands
-  ratdws watch                    print profile, DPI and sleep events until Ctrl+C
+  ratNative info                     firmware versions, active profile, slot names, sensor settings
+  ratNative select SLOT              make profile slot 1-4 active
+  ratNative check FILE.pr0           show what a profile file contains; does not touch the mouse
+  ratNative apply FILE.pr0 SLOT      send a profile to a slot and make it active
+  ratNative clear SLOT               reset one slot to default buttons and settings
+  ratNative factory-reset            reset all four slots
+  ratNative lift 0|1|2|3             lift height: 0 dynamic, 1 calibrated, 2 = 2 mm, 3 = 3 mm
+  ratNative angle DEGREES            sensor angle, -30 to 30
+  ratNative calibrate                calibrate the sensor to your surface
+  ratNative backup FILE              save all four slots from the mouse
+  ratNative restore FILE             write a backup to the mouse (macros are not included)
+  ratNative presets                  list the built-in commands
+  ratNative watch                    print profile, DPI and sleep events until Ctrl+C
 
 Options:
   --yes              do not ask before clear, factory-reset and restore
@@ -142,10 +142,10 @@ fn run(mut args: Vec<String>) -> Res<()> {
         }
         None => None,
     };
-    let arg = |i: usize| args.get(i).map(String::as_str).ok_or_else(|| format!("Missing argument. See: ratdws help\n{}", args.join(" ")));
+    let arg = |i: usize| args.get(i).map(String::as_str).ok_or_else(|| format!("Missing argument. See: ratNative help\n{}", args.join(" ")));
     let slot = |i: usize| -> Res<u8> {
         let n: u8 = arg(i)?.parse().map_err(|_| "The slot must be 1, 2, 3 or 4")?;
-        ratdws::device::check_slot(n)?;
+        ratnative::device::check_slot(n)?;
         Ok(n)
     };
     // `implied` is the mouse that a profile or backup was made for.
@@ -166,7 +166,7 @@ fn run(mut args: Vec<String>) -> Res<()> {
     let say = |s: &str| eprintln!("{s}...");
     match arg(0)? {
         "help" | "--help" | "-h" => print!("{HELP}"),
-        "--version" => println!("ratdws {}", env!("CARGO_PKG_VERSION")),
+        "--version" => println!("ratNative {}", env!("CARGO_PKG_VERSION")),
         "check" => check(Path::new(arg(1)?))?,
         "presets" => {
             for p in store::presets() {
@@ -253,7 +253,7 @@ fn run(mut args: Vec<String>) -> Res<()> {
                 true
             })?
         }
-        other => return Err(format!("Unknown command: {other}. See: ratdws help").into()),
+        other => return Err(format!("Unknown command: {other}. See: ratNative help").into()),
     }
     Ok(())
 }

@@ -4,11 +4,11 @@ mod worker;
 
 use editor::Editor;
 use eframe::egui::{self, Color32, RichText};
-use ratdws::hid::{self, Event};
-use ratdws::keys;
-use ratdws::model::{Command, Kind, Mouse, Profile};
-use ratdws::settings::{Dpi, Effect, Feature};
-use ratdws::store::{self, Library, Preset};
+use ratnative::hid::{self, Event};
+use ratnative::keys;
+use ratnative::model::{Command, Kind, Mouse, Profile};
+use ratnative::settings::{Dpi, Effect, Feature};
+use ratnative::store::{self, Library, Preset};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -87,10 +87,10 @@ struct App {
 pub fn run() -> Result<(), String> {
     let lib = Library::open(store::data_dir())?;
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_app_id("ratdws").with_title("Mad Catz R.A.T.").with_inner_size([1060.0, 700.0]).with_min_inner_size([820.0, 520.0]),
+        viewport: egui::ViewportBuilder::default().with_app_id("ratNative").with_title("Mad Catz R.A.T.").with_inner_size([1060.0, 700.0]).with_min_inner_size([820.0, 520.0]),
         ..Default::default()
     };
-    eframe::run_native("ratdws", options, Box::new(|cc| Ok(Box::new(App::new(lib, cc)?)))).map_err(|e| format!("Could not open the window: {e}"))
+    eframe::run_native("ratNative", options, Box::new(|cc| Ok(Box::new(App::new(lib, cc)?)))).map_err(|e| format!("Could not open the window: {e}"))
 }
 
 impl App {
@@ -569,7 +569,7 @@ impl App {
                     if ui.small_button("Edit").on_hover_text(if editable { "Change this command" } else { "Make your own version" }).clicked() {
                         let mut copy = c.clone();
                         if !editable {
-                            copy.id = ratdws::model::new_guid();
+                            copy.id = ratnative::model::new_guid();
                         }
                         self.editor = Some(Editor::new(copy, !editable));
                     }
@@ -741,7 +741,7 @@ impl App {
         }
         ui.add_space(12.0);
         ui.heading("About");
-        ui.label(format!("ratdws {}. An unofficial Linux port, not made or supported by Mad Catz.", env!("CARGO_PKG_VERSION")));
+        ui.label(format!("ratNative {}. An unofficial Linux port, not made or supported by Mad Catz.", env!("CARGO_PKG_VERSION")));
         ui.label(format!("Profiles are stored in {}", self.lib.dir.join("profiles").display()));
     }
 
@@ -793,7 +793,7 @@ impl App {
                     let mut c = e.command;
                     // An edited preset becomes a command of its own, so assigning the preset again cannot undo the edit.
                     if self.presets.iter().any(|p| p.command.id == c.id) {
-                        let old = std::mem::replace(&mut c.id, ratdws::model::new_guid());
+                        let old = std::mem::replace(&mut c.id, ratnative::model::new_guid());
                         self.profile.commands.iter_mut().filter(|o| o.id == old).for_each(|o| o.id = c.id.clone());
                         self.profile.assignments.iter_mut().flatten().filter(|a| **a == old).for_each(|a| *a = c.id.clone());
                     }
@@ -909,17 +909,17 @@ impl eframe::App for App {
     }
 }
 
-/// Development aid: saves a picture of each page to $RATDWS_SHOTS, then quits.
+/// Development aid: saves a picture of each page to $RATNATIVE_SHOTS, then quits.
 #[cfg(feature = "screenshot")]
 impl App {
     fn screenshots(&mut self, ctx: &egui::Context) {
         ctx.request_repaint_after(Duration::from_millis(50));
-        if let (0, Ok(id)) = (self.shot, std::env::var("RATDWS_SHOW")) {
+        if let (0, Ok(id)) = (self.shot, std::env::var("RATNATIVE_SHOW")) {
             if let Some(m) = Mouse::ALL.into_iter().find(|m| m.spec().id == id) {
                 self.show_mouse(m);
             }
         }
-        if self.shot == 0 && self.info().is_none() && std::env::var_os("RATDWS_SHOW").is_none() && ctx.input(|i| i.time) < 15.0 {
+        if self.shot == 0 && self.info().is_none() && std::env::var_os("RATNATIVE_SHOW").is_none() && ctx.input(|i| i.time) < 15.0 {
             return;
         }
         let page = self.shot / 20;
@@ -940,7 +940,7 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }
         let image = ctx.input(|i| i.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None }));
-        if let (Some(i), Some(dir)) = (image, std::env::var_os("RATDWS_SHOTS")) {
+        if let (Some(i), Some(dir)) = (image, std::env::var_os("RATNATIVE_SHOTS")) {
             let mut o = format!("P6 {} {} 255\n", i.size[0], i.size[1]).into_bytes();
             o.extend(i.pixels.iter().flat_map(|p| [p.r(), p.g(), p.b()]));
             let _ = std::fs::write(PathBuf::from(dir).join(format!("page{page}.ppm")), o);

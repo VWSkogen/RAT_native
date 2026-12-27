@@ -56,27 +56,27 @@ jobs:
       - name: Check that the AppImage runs
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          app=target/package/ratdws-$version-x86_64.AppImage
-          test "$("$app" --appimage-extract-and-run --version)" = "ratdws $version"
+          app=target/package/ratNative-$version-x86_64.AppImage
+          test "$("$app" --appimage-extract-and-run --version)" = "ratNative $version"
           "$app" --appimage-extract-and-run check data/default.pr0
           "$app" --appimage-extract-and-run check data/default-rat8.pr0
       - name: Check that the .deb installs, runs and uninstalls
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           sudo apt-get update -q
-          sudo apt-get install -qy --no-install-recommends "./target/package/ratdws_${version}_amd64.deb"
-          test "$(/usr/bin/ratdws --version)" = "ratdws $version"
-          test -f /usr/lib/udev/rules.d/70-ratdws.rules
-          sudo apt-get remove -qy ratdws
-          test ! -e /usr/bin/ratdws
+          sudo apt-get install -qy --no-install-recommends "./target/package/ratnative_${version}_amd64.deb"
+          test "$(/usr/bin/ratNative --version)" = "ratNative $version"
+          test -f /usr/lib/udev/rules.d/70-ratNative.rules
+          sudo apt-get remove -qy ratnative
+          test ! -e /usr/bin/ratNative
       - name: Collect the release files
         run: |
           mkdir release
-          cp target/package/*.AppImage target/package/*.deb dist/70-ratdws.rules release/
+          cp target/package/*.AppImage target/package/*.deb dist/70-ratNative.rules release/
           cd release && sha256sum -- * > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ratdws-packages
+          name: ratNative-packages
           path: release/
           if-no-files-found: error
           retention-days: 14
@@ -92,12 +92,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ratdws-packages
+          name: ratNative-packages
           path: release
       - name: Check that the tag matches the version in Cargo.toml
-        run: test -f "release/ratdws-${GITHUB_REF_NAME#v}-x86_64.AppImage"
+        run: test -f "release/ratNative-${GITHUB_REF_NAME#v}-x86_64.AppImage"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --title "ratdws ${GITHUB_REF_NAME#v}"
+        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --title "ratNative ${GITHUB_REF_NAME#v}"
