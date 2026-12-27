@@ -8,7 +8,27 @@ tested against a simulated mouse. Save a backup first (Support page), and try a 
 
 ## Install
 
-You need Rust (1.88 or newer) and a C linker (`gcc`).
+### AppImage
+
+Download the `.AppImage` file from the Releases page (64-bit x86, glibc 2.31 or newer), then:
+
+```
+chmod +x ratdws-*.AppImage
+./ratdws-*.AppImage          # opens the window; the commands below work too, e.g. ./ratdws-*.AppImage info
+```
+
+If it says it has no permission to use the mouse, download `70-ratdws.rules` from the same page and install it:
+
+```
+sudo install -m 644 70-ratdws.rules /etc/udev/rules.d/
+sudo udevadm control --reload
+```
+
+Then unplug the mouse or dongle and plug it in again.
+
+### From source
+
+You need Rust (1.89 or newer) and a C linker (`gcc`).
 
 ```
 ./install.sh          # builds, installs to ~/.local/bin, adds a launcher
@@ -60,6 +80,8 @@ cargo test                                  # uses a simulated mouse
 cargo test --test hardware -- --ignored --exact rewriting_the_same_bytes_is_acknowledged         # DWS
 cargo test --test hardware -- --ignored --exact rat8_rewriting_the_same_settings_is_acknowledged # 8+
 ```
+
+`dist/appimage.sh` builds the AppImage. It needs Docker.
 
 `src/device.rs` has the DWS protocol and `src/rat8.rs` that of the 8+. `src/model.rs` describes both mice (`Spec`) and
 their memory layout.
