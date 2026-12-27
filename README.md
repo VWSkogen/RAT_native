@@ -1,4 +1,4 @@
-# ratdws
+# R.A.T Native
 
 Configure a Mad Catz R.A.T. DWS or R.A.T. 8+ mouse on Linux. This is an unofficial Rust port of the
 Windows software for both mice (version 1.0.70), with a window and a command line.
