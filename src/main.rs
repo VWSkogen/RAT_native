@@ -1,4 +1,5 @@
 mod gui;
+mod notify;
 
 use ratnative::device::Device;
 use ratnative::hid::{self, Event, Hidraw};
@@ -30,6 +31,7 @@ Run without arguments to open the window. Commands:
   ratNative restore FILE             write a backup to the mouse (macros are only included for the R.A.T. 6)
   ratNative presets                  list the built-in commands
   ratNative watch                    print profile, DPI and sleep events until Ctrl+C
+  ratNative notify                   show a desktop pop-up when the profile or DPI changes, until Ctrl+C
 
 Options:
   --yes                do not ask before overwriting or clearing anything
@@ -304,6 +306,7 @@ fn run(mut args: Vec<String>) -> Res<()> {
                 e.is_none_or(|e| out!("{e:?}"))
             })?
         }
+        "notify" => notify::run()?,
         other => return Err(format!("Unknown command: {other}. See: ratNative help").into()),
     }
     Ok(())

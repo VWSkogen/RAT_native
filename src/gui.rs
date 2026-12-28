@@ -101,7 +101,7 @@ fn dpi_hint(mouse: Mouse) -> &'static str {
     }
 }
 
-fn dpi_text((x, y): (u32, u32)) -> String {
+pub fn dpi_text((x, y): (u32, u32)) -> String {
     if x == y { x.to_string() } else { format!("{x}x{y}") }
 }
 
@@ -131,6 +131,8 @@ struct App {
     busy: Option<String>,
     status: (String, bool),
     calibrating: Option<Instant>,
+    /// Pop-ups are on for this computer.
+    popups: bool,
     #[cfg(feature = "screenshot")]
     shot: u32,
 }
@@ -182,10 +184,15 @@ impl App {
             busy: None,
             status: (String::new(), false),
             calibrating: None,
+            popups: crate::notify::enabled(),
             #[cfg(feature = "screenshot")]
             shot: 0,
         };
         app.open_first();
+        if app.popups {
+            // Not every desktop starts programs at login, and this one may have moved.
+            std::thread::spawn(crate::notify::enable);
+        }
         Ok(app)
     }
 
@@ -374,6 +381,7 @@ impl App {
                 }
                 Msg::Done(r) => {
                     self.busy = None;
+                    self.popups = crate::notify::enabled();
                     match r {
                         Ok(s) if s.is_empty() => {}
                         Ok(s) => self.note(s),
@@ -777,6 +785,22 @@ impl App {
                     ui.end_row();
                 }
             });
+            ui.add_space(12.0);
+            ui.heading("This computer");
+            let mut on = self.popups;
+            ui.add_enabled_ui(self.busy.is_none(), |ui| ui.checkbox(&mut on, "Show a pop-up when the profile or DPI changes"));
+            ui.weak("Also when this window is closed. A small part of ratNative then starts at login. It listens to the mouse, and reads the name and DPI when you change profile.");
+            if on != self.popups {
+                self.popups = on;
+                self.busy = Some("Working".into());
+                self.note("");
+                let (tx, ctx) = (self.msg_tx.clone(), ui.ctx().clone());
+                std::thread::spawn(move || {
+                    let r = if on { crate::notify::enable() } else { crate::notify::disable() };
+                    let _ = tx.send(Msg::Done(r.map(|()| if on { "Pop-ups are on" } else { "Pop-ups are off" }.into())));
+                    ctx.request_repaint();
+                });
+            }
         });
         if self.profile.settings != before {
             self.changed();
