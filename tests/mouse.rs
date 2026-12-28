@@ -194,3 +194,12 @@ fn features_and_commands_share_buttons_sensibly() {
     p.assign_feature(Feature::DpiDown, Some(0));
     assert!(p.loses_left_click());
 }
+
+#[test]
+fn the_level_in_use_is_read_from_the_slot() {
+    let mut d = Mouse::new();
+    for (stored, level) in [(0x40, Some(1)), (0x41, Some(2)), (0x43, Some(4)), (0x44, None), (0xFF, None)] {
+        d.io.mem[2][3] = stored;
+        assert_eq!(d.slot_info(2).unwrap().level, level);
+    }
+}

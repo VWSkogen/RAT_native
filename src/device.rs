@@ -50,6 +50,8 @@ pub struct Device<T: Transport> {
 pub struct SlotInfo {
     pub name: String,
     pub dpi: [(u32, u32); 4],
+    /// The DPI level in use, 1 to 4, if the mouse is known to store it.
+    pub level: Option<u8>,
     pub lift: u8,
     /// If the mouse has such a setting.
     pub angle: Option<i8>,
@@ -169,10 +171,12 @@ impl<T: Transport> Device<T> {
             Protocol::Block => rat8::read_data(&mut self.io, slot)?,
             Protocol::Commands => {
                 let (name, dpi) = rat6::summary(&mut self.io, slot)?;
-                return Ok(SlotInfo { name, dpi, lift: rat6::read_common(&mut self.io)?[0], angle: None });
+                return Ok(SlotInfo { name, dpi, level: None, lift: rat6::read_common(&mut self.io)?[0], angle: None });
             }
         };
-        Ok(SlotInfo { name: self.profile_name(slot)?, dpi: m.read_dpi(&d), lift: d[m.lift_offset()], angle: Some(d[m.angle_offset()] as i8) })
+        // Seen to follow the DPI button on a DWS. The 8+ has a similar byte, but that is not tested.
+        let level = (m == Mouse::Dws).then_some((d[3] & 0x0F) + 1).filter(|l| *l <= 4);
+        Ok(SlotInfo { name: self.profile_name(slot)?, dpi: m.read_dpi(&d), level, lift: d[m.lift_offset()], angle: Some(d[m.angle_offset()] as i8) })
     }
 
     /// True if overwriting the slot loses something that a backup cannot bring back: which buttons

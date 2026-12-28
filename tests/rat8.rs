@@ -184,7 +184,7 @@ fn common_settings_change_one_byte_in_every_slot() {
     d.set_lift_height(2).unwrap();
     assert_eq!(d.io.writes, writes, "nothing is written when nothing changes");
     let i = d.slot_info(1).unwrap();
-    assert_eq!((i.lift, i.angle), (2, Some(-30)));
+    assert_eq!((i.lift, i.angle, i.level), (2, Some(-30), None));
     assert_eq!((d.mouse_firmware().unwrap(), d.dongle_firmware().unwrap()), (18, None));
 }
 

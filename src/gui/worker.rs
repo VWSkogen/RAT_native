@@ -32,6 +32,10 @@ pub struct MouseInfo {
     pub mouse_fw: u16,
     pub active: u8,
     pub names: [String; 4],
+    /// X and Y of the four DPI levels in each slot.
+    pub dpi: [[(u32, u32); 4]; 4],
+    /// The level in use in each slot, if the mouse stores it.
+    pub level: [Option<u8>; 4],
     pub lift: u8,
     pub angle: Option<i8>,
     pub indicators: Option<[u8; 2]>,
@@ -55,15 +59,20 @@ fn info(d: &mut Device) -> device::Result<MouseInfo> {
     d.enter_ap_mode()?;
     let active = d.selected_slot()?;
     let mut names: [String; 4] = Default::default();
-    for (i, n) in names.iter_mut().enumerate() {
-        *n = d.profile_name(i as u8 + 1)?;
+    let (mut dpi, mut level) = ([[(0, 0); 4]; 4], [None; 4]);
+    let (mut lift, mut angle) = (0, None);
+    for i in 0..4 {
+        let slot = d.slot_info(i as u8 + 1)?;
+        if i as u8 + 1 == active {
+            (lift, angle) = (slot.lift, slot.angle);
+        }
+        (names[i], dpi[i], level[i]) = (slot.name, slot.dpi, slot.level);
     }
     let mut hidden = [false; 4];
     for (i, h) in hidden.iter_mut().enumerate() {
         *h = d.has_hidden_buttons(i as u8 + 1)?;
     }
-    let common = d.slot_info(active)?;
-    Ok(MouseInfo { dongle_fw, mouse_fw, active, names, lift: common.lift, angle: common.angle, indicators: d.indicators()?, hidden })
+    Ok(MouseInfo { dongle_fw, mouse_fw, active, names, dpi, level, lift, angle, indicators: d.indicators()?, hidden })
 }
 
 fn perform(mouse: Mouse, job: Job, say: &dyn Fn(Msg)) -> Result<String, String> {

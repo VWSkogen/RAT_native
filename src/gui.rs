@@ -53,6 +53,56 @@ struct Link {
     lift: u8,
     angle: i8,
     indicators: [u8; 2],
+    levels: Levels,
+}
+
+/// The DPI level, 1 to 4, that each slot uses. Some mice only tell when the level changes, so for
+/// them this is empty until a DPI button has been pressed.
+#[derive(Default, Clone, Copy)]
+struct Levels([Option<u8>; 4]);
+
+impl Levels {
+    fn seen(&mut self, slot: u8, level: u8) {
+        if let Some(l) = self.0.get_mut(usize::from(slot).wrapping_sub(1)) {
+            *l = Some(level);
+        }
+    }
+
+    /// Writing a slot, or all of them, can change the level the mouse uses.
+    fn forget(&mut self, job: &Job) {
+        match job {
+            Job::Apply(s, _) | Job::Clear(s) => {
+                if let Some(l) = self.0.get_mut(usize::from(*s).wrapping_sub(1)) {
+                    *l = None;
+                }
+            }
+            Job::Reset | Job::Restore(_) => *self = Levels::default(),
+            _ => {}
+        }
+    }
+
+    /// Level number and DPI in use in the slot.
+    fn current(&self, slot: u8, stored: &[[(u32, u32); 4]; 4]) -> Option<(u8, String)> {
+        let i = usize::from(slot).wrapping_sub(1);
+        let level = (*self.0.get(i)?)?;
+        Some((level, dpi_text(*stored[i].get(usize::from(level).wrapping_sub(1))?)))
+    }
+}
+
+/// The R.A.T. 6 is only known to tell which profile it uses.
+fn reports_dpi(mouse: Mouse) -> bool {
+    mouse != Mouse::Rat6
+}
+fn dpi_hint(mouse: Mouse) -> &'static str {
+    if reports_dpi(mouse) {
+        "The mouse only tells its DPI level when it changes. Press a DPI button on the mouse to see it here."
+    } else {
+        "This mouse does not tell the computer which DPI level it is using."
+    }
+}
+
+fn dpi_text((x, y): (u32, u32)) -> String {
+    if x == y { x.to_string() } else { format!("{x}x{y}") }
 }
 
 struct App {
@@ -242,6 +292,7 @@ impl App {
     fn send_to(&mut self, mouse: Mouse, job: Job) {
         self.busy = Some("Working".into());
         self.note("");
+        self.links[mouse as usize].levels.forget(&job);
         let _ = self.jobs.send((mouse, job));
     }
     fn ready(&self) -> bool {
@@ -315,8 +366,11 @@ impl App {
                 }
                 Msg::Progress(s) => self.busy = Some(s),
                 Msg::Info(m, i) => {
-                    let connected = self.links[m as usize].connected;
-                    self.links[m as usize] = Link { connected, asleep: false, lift: i.lift, angle: i.angle.unwrap_or(0), indicators: i.indicators.unwrap_or_default(), info: Some(i) };
+                    let Link { connected, mut levels, .. } = self.links[m as usize];
+                    for (seen, stored) in levels.0.iter_mut().zip(i.level) {
+                        *seen = stored.or(*seen);
+                    }
+                    self.links[m as usize] = Link { connected, levels, asleep: false, lift: i.lift, angle: i.angle.unwrap_or(0), indicators: i.indicators.unwrap_or_default(), info: Some(i) };
                 }
                 Msg::Done(r) => {
                     self.busy = None;
@@ -341,9 +395,13 @@ impl App {
                         self.links[from as usize].asleep = false;
                         self.send_to(from, Job::Refresh);
                     }
+                    Event::DpiLevel { level, .. } => {
+                        let link = &mut self.links[from as usize];
+                        if let Some(m) = &link.info {
+                            link.levels.seen(m.active, level);
+                        }
+                    }
                     _ if from != self.mouse => {}
-                    Event::DpiLevel { level, dpi: Some(dpi) } => self.note(format!("DPI level {level}: {dpi}")),
-                    Event::DpiLevel { level, .. } => self.note(format!("DPI level {level}")),
                     Event::CalibrationSucceeded if self.calibrating.take().is_some() => self.send(Job::Lift(1)),
                     Event::CalibrationFailed if self.calibrating.take().is_some() => self.fail("Calibration failed. Try again, moving the mouse at a constant speed.".into()),
                     _ => {}
@@ -377,16 +435,51 @@ impl App {
                 let (text, color) = match (&link.info, link.connected) {
                     (_, false) => (if self.mouse.spec().wireless { "Dongle not found" } else { "Mouse not found" }.to_string(), WARN),
                     (_, true) if link.asleep => ("Mouse is asleep or switched off".into(), WARN),
-                    (Some(m), _) => (format!("Connected, profile {} active", m.active), ui.visuals().text_color()),
+                    (Some(m), _) => (
+                        match link.levels.current(m.active, &m.dpi) {
+                            Some((level, dpi)) => format!("Profile {}, {dpi} DPI (level {level})", m.active),
+                            None if reports_dpi(self.mouse) => format!("Profile {}, DPI not known yet", m.active),
+                            None => format!("Profile {} active", m.active),
+                        },
+                        ui.visuals().strong_text_color(),
+                    ),
                     (None, _) if self.busy.is_some() => ("Reading mouse".into(), ui.visuals().text_color()),
                     (None, _) => ("Mouse not answering".into(), WARN),
                 };
+                let unknown = !link.asleep && link.info.as_ref().is_some_and(|m| link.levels.current(m.active, &m.dpi).is_none());
                 if link.connected && link.info.is_none() && self.busy.is_none() && ui.button("Try again").clicked() {
                     self.send(Job::Refresh);
                 }
-                ui.colored_label(color, text);
+                let label = ui.colored_label(color, text);
+                if unknown {
+                    label.on_hover_text(dpi_hint(self.mouse));
+                }
             });
         });
+    }
+
+    /// The profile and DPI level the mouse is using, which need not be the profile that is open.
+    fn in_use(&self, ui: &mut egui::Ui) {
+        let Some(m) = self.info() else { return };
+        ui.heading("In use on the mouse");
+        let i = usize::from(m.active).clamp(1, 4) - 1;
+        let current = self.links[self.mouse as usize].levels.current(m.active, &m.dpi);
+        ui.horizontal(|ui| {
+            let name = &m.names[i];
+            ui.label(format!("Profile {}: {}", m.active, if name.is_empty() { "(no name)" } else { name }));
+            ui.add_space(12.0);
+            ui.label("DPI levels");
+            for (l, d) in m.dpi[i].iter().enumerate() {
+                let on = current.as_ref().is_some_and(|c| usize::from(c.0) == l + 1);
+                let text = RichText::new(format!(" {} ", dpi_text(*d)));
+                ui.label(if on { text.strong().color(egui::Color32::WHITE).background_color(ui.visuals().selection.bg_fill) } else { text });
+            }
+        });
+        match current {
+            Some((level, dpi)) => ui.weak(format!("Now at level {level}, {dpi} DPI.")),
+            None => ui.weak(dpi_hint(self.mouse)),
+        };
+        ui.add_space(12.0);
     }
 
     fn sidebar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -597,7 +690,8 @@ impl App {
         let before = self.profile.settings.clone();
         let spec = self.mouse.spec();
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
-            ui.heading("This profile");
+            self.in_use(ui);
+            ui.heading("The open profile");
             ui.weak("Sent to the mouse when you press Apply on a slot below.");
             egui::Grid::new("dpi").num_columns(2).spacing([16.0, 8.0]).show(ui, |ui| {
                 let s = &mut self.profile.settings;
@@ -983,5 +1077,41 @@ impl App {
         if self.shot > 98 {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STORED: [[(u32, u32); 4]; 4] = [[(800, 800), (1600, 1600), (3200, 3000), (16000, 16000)]; 4];
+
+    #[test]
+    fn dpi_level_is_kept_for_each_slot() {
+        let mut l = Levels::default();
+        assert_eq!(l.current(1, &STORED), None);
+        l.seen(1, 2);
+        l.seen(2, 3);
+        assert_eq!(l.current(1, &STORED), Some((2, "1600".into())));
+        assert_eq!(l.current(2, &STORED), Some((3, "3200x3000".into())));
+        assert_eq!(l.current(3, &STORED), None);
+        for wrong in [0, 5, 255] {
+            l.seen(1, wrong);
+            assert_eq!(l.current(1, &STORED), None);
+            l.seen(wrong, 1);
+            assert_eq!(l.current(wrong, &STORED), None);
+        }
+    }
+
+    #[test]
+    fn writing_a_slot_forgets_its_level() {
+        let mut l = Levels::default();
+        (1..=4).for_each(|s| l.seen(s, 1));
+        l.forget(&Job::Select(1));
+        l.forget(&Job::Clear(2));
+        l.forget(&Job::Apply(3, Box::new(Profile::new(Mouse::Dws, "x"))));
+        assert_eq!([1, 2, 3, 4].map(|s| l.current(s, &STORED).is_some()), [true, false, false, true]);
+        l.forget(&Job::Reset);
+        assert_eq!(l.current(1, &STORED), None);
     }
 }

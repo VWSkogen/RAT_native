@@ -107,6 +107,8 @@ the mouse that is plugged in. If several are plugged in, or none, choose one at 
 1. Pick or create a profile on the left.
 2. On **Programming**, choose a button, then click a command for it. **New command** records keys and macros.
 3. On **Settings**, set DPI, polling rate, precision aim and angle snapping. The R.A.T. 6, 6+ and 8+ also have a **Lighting** page.
+   The top right corner and **In use on the mouse** show the profile and DPI level the mouse uses now. The 6+ and 8+ only tell
+   the level when a DPI button is pressed, and the R.A.T. 6 does not tell it.
 4. Press **Apply** on one of the four slots at the bottom. That writes the profile to the mouse and makes it active.
 
 Profiles are stored on the mouse, so they keep working when this program is closed and on other computers.

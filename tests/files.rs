@@ -82,8 +82,11 @@ fn events() {
     let e = |d: &[u8]| parse_event(d, Mouse::Dws);
     assert_eq!(e(&[3, 0xA2, 1, 0, 0]), Some(ProfileSwitched(2)));
     assert_eq!(e(&[3, 0xAC, 210, 0, 0]), Some(MouseAsleep));
-    assert_eq!(e(&[3, 0xA3, 2, 32, 0]), Some(DpiLevel { level: 2, dpi: Some(1600) }));
-    assert_eq!(parse_event(&[3, 0xA3, 2, 32, 0], Mouse::Rat8), Some(DpiLevel { level: 2, dpi: None }));
+    // Seen on a DWS with the levels 800, 1600, 6400 and 16000.
+    for (i, (code, dpi)) in [(7, 800), (15, 1600), (63, 6400), (159, 16000)].into_iter().enumerate() {
+        assert_eq!(e(&[3, 0xA3, i as u8, code, 0]), Some(DpiLevel { level: i as u8 + 1, dpi: Some(dpi) }));
+    }
+    assert_eq!(parse_event(&[3, 0xA3, 2, 32, 0], Mouse::Rat8), Some(DpiLevel { level: 3, dpi: None }));
     assert_eq!(e(&[1, 0xA2, 1, 0, 0]), None);
     assert_eq!(e(&[3]), None);
 }
