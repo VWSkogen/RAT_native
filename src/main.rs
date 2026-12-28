@@ -5,7 +5,9 @@ use ratnative::hid::{self, Event, Hidraw};
 use ratnative::model::Mouse;
 use ratnative::settings::Feature;
 use ratnative::{keys, model, store};
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 const HELP: &str = "\
@@ -41,6 +43,31 @@ A profile or backup only works with the kind of mouse it was made for.
 pub const HIDDEN: &str = "The profile in this slot was made with another program. Which buttons it uses for DPI and precision aim \
 cannot be read from the mouse, so a backup can only bring those back on their usual buttons. Overwrite it?";
 
+/// Set when output could not be written, for example because the disk is full.
+static LOST_OUTPUT: AtomicBool = AtomicBool::new(false);
+
+/// Prints a line. If nobody reads the output any more, as with `ratNative info | head -1`, the text is dropped and the
+/// command carries on: println! would panic, perhaps halfway through writing to the mouse. Returns false in that case.
+fn print_line(to: &mut dyn Write, text: std::fmt::Arguments) -> bool {
+    match writeln!(to, "{text}") {
+        Ok(()) => true,
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::BrokenPipe && !LOST_OUTPUT.swap(true, Relaxed) {
+                let _ = writeln!(std::io::stderr(), "Could not write the output: {e}");
+            }
+            false
+        }
+    }
+}
+/// To the standard output.
+macro_rules! out {
+    ($($t:tt)*) => { print_line(&mut std::io::stdout(), format_args!($($t)*)) };
+}
+/// To the standard error output.
+macro_rules! note {
+    ($($t:tt)*) => { { print_line(&mut std::io::stderr(), format_args!($($t)*)); } };
+}
+
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
 pub fn locate(mouse: Mouse) -> Result<PathBuf, String> {
@@ -71,7 +98,7 @@ fn confirm(question: &str, yes: bool) -> Res<()> {
     if yes {
         return Ok(());
     }
-    eprint!("{question} [y/N] ");
+    let _ = write!(std::io::stderr(), "{question} [y/N] ");
     let mut s = String::new();
     std::io::stdin().read_line(&mut s)?;
     if s.trim().eq_ignore_ascii_case("y") { Ok(()) } else { Err("Cancelled".into()) }
@@ -100,33 +127,33 @@ pub fn calibrate(path: &Path, dev: &mut Device<Hidraw>) -> Result<(), String> {
 
 fn check(path: &Path) -> Res<()> {
     let p = store::load(path)?;
-    println!("Profile: {}\nMade for: {}", p.name, p.mouse.spec().name);
+    out!("Profile: {}\nMade for: {}", p.name, p.mouse.spec().name);
     let s = &p.settings;
     for (i, d) in s.dpi.iter().enumerate() {
-        println!("DPI level {}: {} x {}", i + 1, d.x, d.y);
+        out!("DPI level {}: {} x {}", i + 1, d.x, d.y);
     }
-    println!("Precision aim: {} x {}", s.precision.x, s.precision.y);
-    println!("Polling rate: {} Hz, angle snapping {}", s.poll_rate, if s.angle_snap { "on" } else { "off" });
+    out!("Precision aim: {} x {}", s.precision.x, s.precision.y);
+    out!("Polling rate: {} Hz, angle snapping {}", s.poll_rate, if s.angle_snap { "on" } else { "off" });
     for (i, b) in p.mouse.buttons().iter().enumerate() {
         let feature = Feature::ALL.into_iter().find(|f| s.feature(*f) == Some(i));
         match (p.command_for(i), feature) {
-            (Some(c), _) => println!("{:<20} {} ({})", b.name, c.name, match c.kind(p.mouse) {
+            (Some(c), _) => { out!("{:<20} {} ({})", b.name, c.name, match c.kind(p.mouse) {
                 Some(model::Kind::Macro) => "macro",
                 Some(model::Kind::Button) => "mouse button",
                 Some(_) => "keys",
                 None => "empty, ignored",
-            }),
-            (None, Some(f)) => println!("{:<20} {}", b.name, f.label()),
+            }); }
+            (None, Some(f)) => { out!("{:<20} {}", b.name, f.label()); }
             _ => {}
         }
     }
     if !p.mouse.spec().effects.is_empty() {
         let l = &s.lighting;
         let zones = l.zones.map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));
-        println!("Lighting: {}, {} s, brightness {}, zones {}", l.effect.label(), l.speed as f32 / 1000.0, l.brightness, zones.join(" "));
+        out!("Lighting: {}, {} s, brightness {}, zones {}", l.effect.label(), l.speed as f32 / 1000.0, l.brightness, zones.join(" "));
     }
     if p.loses_left_click() {
-        println!("Warning: the left button will no longer click.");
+        out!("Warning: the left button will no longer click.");
     }
     Ok(())
 }
@@ -170,35 +197,35 @@ fn run(mut args: Vec<String>) -> Res<()> {
         Ok((p, d))
     };
     let dongle = || connect(None);
-    let say = |s: &str| eprintln!("{s}...");
+    let say = |s: &str| note!("{s}...");
     match arg(0)? {
-        "help" | "--help" | "-h" => print!("{HELP}"),
-        "--version" => println!("ratNative {}", env!("CARGO_PKG_VERSION")),
+        "help" | "--help" | "-h" => { out!("{}", HELP.trim_end()); }
+        "--version" => { out!("ratNative {}", env!("CARGO_PKG_VERSION")); }
         "check" => check(Path::new(arg(1)?))?,
         "presets" => {
             for p in store::presets() {
                 let keys: Vec<_> = p.command.press.iter().map(keys::describe).collect();
-                println!("{:<10} {:<32} {}", p.group, p.command.name, keys.join(", "));
+                out!("{:<10} {:<32} {}", p.group, p.command.name, keys.join(", "));
             }
         }
         "info" => {
             let (path, mut d) = dongle()?;
             d.exclusive(|d| {
-                println!("Mouse:           {}", d.mouse.spec().name);
-                println!("Device:          {}", path.display());
+                out!("Mouse:           {}", d.mouse.spec().name);
+                out!("Device:          {}", path.display());
                 if let Some(v) = d.dongle_firmware()? {
-                    println!("Dongle firmware: {v}");
+                    out!("Dongle firmware: {v}");
                 }
-                println!("Mouse firmware:  {}", d.mouse.firmware_name(d.mouse_firmware()?));
-                println!("Active profile:  {}", d.selected_slot()?);
+                out!("Mouse firmware:  {}", d.mouse.firmware_name(d.mouse_firmware()?));
+                out!("Active profile:  {}", d.selected_slot()?);
                 for s in 1..=4 {
                     let i = d.slot_info(s)?;
                     let dpi = i.dpi.map(|(x, y)| if x == y { x.to_string() } else { format!("{x}x{y}") });
                     let angle = i.angle.map_or(String::new(), |a| format!(", angle {a}"));
-                    println!("Slot {s}: {:<29} DPI {}, lift {}{angle}", i.name, dpi.join("/"), d.mouse.lift_name(i.lift).to_lowercase());
+                    out!("Slot {s}: {:<29} DPI {}, lift {}{angle}", i.name, dpi.join("/"), d.mouse.lift_name(i.lift).to_lowercase());
                 }
                 if let Some([dpi, profile]) = d.indicators()? {
-                    println!("Light brightness: DPI {dpi}, profile {profile}");
+                    out!("Light brightness: DPI {dpi}, profile {profile}");
                 }
                 Ok(())
             })?;
@@ -206,7 +233,7 @@ fn run(mut args: Vec<String>) -> Res<()> {
         "select" => {
             let s = slot(1)?;
             dongle()?.1.exclusive(|d| d.activate(s))?;
-            println!("Profile {s} is active");
+            out!("Profile {s} is active");
         }
         "apply" => {
             let (p, s) = (store::load(Path::new(arg(1)?))?, slot(2)?);
@@ -218,7 +245,7 @@ fn run(mut args: Vec<String>) -> Res<()> {
                 confirm(HIDDEN, yes)?;
             }
             d.exclusive(|d| d.apply(s, &p, say))?;
-            println!("Applied \"{}\" to slot {s}", p.name);
+            out!("Applied \"{}\" to slot {s}", p.name);
         }
         "clear" => {
             let s = slot(1)?;
@@ -228,12 +255,12 @@ fn run(mut args: Vec<String>) -> Res<()> {
                 confirm(HIDDEN, yes)?;
             }
             d.exclusive(|d| { d.clear(s)?; d.reload() })?;
-            println!("Slot {s} cleared");
+            out!("Slot {s} cleared");
         }
         "factory-reset" => {
             confirm("Reset all four profiles on the mouse?", yes)?;
             dongle()?.1.exclusive(|d| d.factory_reset(say))?;
-            println!("Mouse reset");
+            out!("Mouse reset");
         }
         "lift" => {
             let v = arg(1)?.parse().map_err(|_| "The lift height must be a number. See: ratNative help")?;
@@ -253,9 +280,9 @@ fn run(mut args: Vec<String>) -> Res<()> {
             if !d.mouse.spec().calibration {
                 return Err(format!("The {} has no calibration", d.mouse.spec().name).into());
             }
-            println!("Move the mouse at a constant speed over the surface until this finishes.");
+            out!("Move the mouse at a constant speed over the surface until this finishes.");
             calibrate(&path, &mut d)?;
-            println!("Calibration succeeded");
+            out!("Calibration succeeded");
         }
         "backup" => {
             let file = PathBuf::from(arg(1)?);
@@ -263,21 +290,18 @@ fn run(mut args: Vec<String>) -> Res<()> {
                 confirm(&format!("{} exists. Overwrite it?", file.display()), yes)?;
             }
             store::save_backup(&file, &dongle()?.1.exclusive(|d| d.backup(say))?)?;
-            println!("Saved {}", file.display());
+            out!("Saved {}", file.display());
         }
         "restore" => {
             let b = store::load_backup(Path::new(arg(1)?))?;
             confirm("Overwrite all four profiles on the mouse with this backup?", yes)?;
             connect(Some(b.mouse))?.1.exclusive(|d| d.restore(&b, say))?;
-            println!("Backup restored");
+            out!("Backup restored");
         }
         "watch" => {
             let (path, d) = dongle()?;
             hid::read_events(&path, d.mouse, |e| {
-                if let Some(e) = e {
-                    println!("{e:?}");
-                }
-                true
+                e.is_none_or(|e| out!("{e:?}"))
             })?
         }
         other => return Err(format!("Unknown command: {other}. See: ratNative help").into()),
@@ -289,7 +313,31 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = if args.is_empty() { gui::run().map_err(Into::into) } else { run(args) };
     if let Err(e) = r {
-        eprintln!("{e}");
+        note!("{e}");
         std::process::exit(1);
+    }
+    if LOST_OUTPUT.load(Relaxed) {
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_real_write_errors_count_as_lost_output() {
+        struct Failing(std::io::ErrorKind);
+        impl Write for Failing {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(self.0.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        assert!(print_line(&mut vec![], format_args!("x")));
+        assert!(!print_line(&mut Failing(std::io::ErrorKind::BrokenPipe), format_args!("x")) && !LOST_OUTPUT.load(Relaxed));
+        assert!(!print_line(&mut Failing(std::io::ErrorKind::StorageFull), format_args!("x")) && LOST_OUTPUT.load(Relaxed));
     }
 }

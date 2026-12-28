@@ -2239,7 +2239,7 @@ dependencies = [
 
 [[package]]
 name = "ratNative"
-version = "1.5.0"
+version = "1.5.1"
 dependencies = [
  "eframe",
  "libc",
