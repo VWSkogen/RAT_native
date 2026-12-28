@@ -290,11 +290,11 @@ fn commands_of_which_the_mouse_skips_a_part() {
 
 #[test]
 fn single_mouse_buttons_are_not_macros() {
-    let preset = |n: &str| store::presets().into_iter().find(|p| p.command.name == n).unwrap().command;
+    let preset = |n: &str| store::preset(n).unwrap();
     for mouse in [Mouse::Rat8, Mouse::Rat6Plus] {
         let mut d = sim_of(mouse);
         let mut p = Profile::new(mouse, "x");
-        for (b, n) in ["Left Click", "Right Click", "SCROLL CLICK", "Back", "Forwards"].into_iter().enumerate() {
+        for (b, n) in ["Left click", "Right click", "Middle click", "Mouse back", "Mouse forward"].into_iter().enumerate() {
             assert!(!preset(n).is_cut_short(mouse), "{n}");
             p.assign_command(b, preset(n));
         }
@@ -304,17 +304,17 @@ fn single_mouse_buttons_are_not_macros() {
         assert!(d.io.macros.is_empty());
 
         // Anything more than holding one button is still a macro.
-        let hold = preset("Left Click");
+        let hold = preset("Left click");
         let click = Command { press: vec![Action::mouse(1, true, 0), Action::mouse(1, false, 0)], repeat: vec![], release: vec![], ..hold.clone() };
         let double = Command { press: [click.press.clone(), click.press.clone()].concat(), ..click.clone() };
         let late = Command { press: vec![Action::mouse(1, true, 100)], ..hold.clone() };
         let other = Command { release: vec![Action::mouse(2, false, 0)], ..hold.clone() };
         let repeating = Command { playback: true, ..hold.clone() };
-        for c in [click, double, late, other, repeating, preset("Scroll Up")] {
+        for c in [click, double, late, other, repeating, preset("Scroll up")] {
             assert_eq!(c.kind(mouse), Some(Kind::Macro), "{c:?}");
         }
         assert_eq!(hold.kind(mouse), Some(Kind::Button));
     }
     // The other mice get them as before.
-    assert_eq!([Mouse::Dws, Mouse::Rat6].map(|m| preset("Left Click").kind(m)), [Some(Kind::Macro); 2]);
+    assert_eq!([Mouse::Dws, Mouse::Rat6].map(|m| preset("Left click").kind(m)), [Some(Kind::Macro); 2]);
 }

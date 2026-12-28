@@ -4,6 +4,8 @@ Set up a Mad Catz R.A.T. gaming mouse on Linux: buttons, macros, DPI and lightin
 driver for Linux: the mouse itself already works without one, and this program does what the Windows software does on top
 of that. It has a window and a command line, and stores the settings in the mouse.
 
+It was written by an AI, Claude Opus, with the help of the analysis tool REA: see [How this was made](#how-this-was-made).
+
 | Mouse | Also written as | USB ID (shown by `lsusb`) |
 | --- | --- | --- |
 | R.A.T. DWS | RAT DWS | `0738:0c09` or `0738:bc09` |
@@ -23,8 +25,22 @@ lighting settings.
 
 ![Lighting effects and colours of a R.A.T. 8+](docs/lighting.png)
 
-This is an unofficial Rust port of the Windows software for these mice (version 1.0.70, and 7.0.60.3 for the R.A.T. 6). It
-is not made or supported by Mad Catz.
+## How this was made
+
+**This program was written by an AI, not by hand.** Claude Opus 5.6, a model by [Anthropic](https://www.anthropic.com), wrote
+the code, the tests and this text in [Claude Code](https://claude.com/claude-code). To find out how the mice are controlled, it
+decompiled and analysed Mad Catz's Windows software with [REA](https://github.com/morluto/rea) (Reverse Engineer Anything)
+and Ghidra. The versions analysed are 1.0.70 for the R.A.T. DWS, 6+ and 8+, and 7.0.60.3 for the R.A.T. 6.
+
+VWSkogen started the project, decided what it should do and tested it on real mice, but does not claim to have
+programmed it.
+
+It is a separate program that is compatible with the mice and with the profile files of the Windows software. It contains no
+Mad Catz program files, firmware or artwork. Parts of the code were written by following the decompiled program closely, so
+that the mouse receives the same data.
+
+This project is unofficial: it is not made, supported or approved by Mad Catz. Mad Catz and R.A.T. are trademarks of their
+owner, and are used here only to say which mice the program works with.
 
 ## What has been tried
 
@@ -110,7 +126,7 @@ the `.pr0`; it holds the DPI, lighting and other settings.
 The R.A.T. 8+ plays only the first part of a command: if it has Press steps, the While held and Release steps are skipped.
 This was seen on a real mouse, with the same data that the Windows program sends. The 6+ uses the same format, so it probably
 does the same. The command editor warns about it. Loop works, and stops when the button is let go.
-Left Click, Right Click, Scroll Click, Back and Forwards are stored as ordinary mouse buttons, which stay down for as long as
+Left click, Right click, Middle click, Mouse back and Mouse forward are stored as ordinary mouse buttons, which stay down for as long as
 you hold the button. The Windows program sends them as macros, and then the mouse gives one short click.
 
 ### R.A.T. 6
@@ -140,7 +156,8 @@ The R.A.T. 6 (USB `0738:1732`) is a different mouse from the R.A.T. 6+, with its
   another DPI function was using it. On the 6+ and 8+, turning precision aim off disabled the Forward button instead.
 - The 6+ and 8+ polling rate of 2000 Hz is offered as in the original, which sends the mouse no value for it. It may not work.
 - Key recording cannot tell right-hand modifiers, the Super key or the number pad apart. Add those from the list in the editor.
-- Presets such as "Win 10 - Settings" send Windows key combinations. They do whatever your desktop assigns to those keys.
+- The list of ready-made commands is a new one, meant for Linux. They send key combinations, which do whatever your desktop or
+  program assigns to those keys.
 
 ## Development
 
@@ -161,3 +178,8 @@ such as `v1.1.0`.
 
 `src/device.rs` has the DWS protocol, `src/rat8.rs` that of the 6+ and 8+, and `src/rat6.rs` that of the R.A.T. 6. `src/model.rs` describes the mice (`Spec`) and
 their memory layout.
+
+## Licence
+
+[MIT](LICENSE). The licence covers only what was made for this project. It gives no rights to anything that belongs to Mad Catz.
+The libraries this program uses have their own licences.

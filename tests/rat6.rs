@@ -38,20 +38,20 @@ impl Memory {
         m.settings = [(0x17, vec![0]), (0x19, colour.repeat(3)), (0x1B, vec![1]), (0xFE, effect), (0x16, vec![3, 0xE8]), (0x0F, vec![0, 8, 0, 8]), (0x12, dpi)].into();
         m
     }
-    /// A profile with one command, from the Windows program.
+    /// A made-up profile with one command, stored the way the Windows program does it.
     fn windows() -> Self {
         let mut m = Self::factory(0);
-        m.name = utf16("Default");
+        m.name = utf16("Office");
         m.id = vec![0x11; 16];
         m.time = vec![1, 2, 3, 4, 5, 6, 7, 8];
         m.buttons = [0xFF; 11];
         m.buttons[4] = 0;
         m.features = [0, 0, 0, 1, 0, 2, 3, 0, 0, 0, 0];
-        m.command_names.insert(0, utf16("Refresh"));
+        m.command_names.insert(0, utf16("Quick save"));
         m.command_ids.insert(0, vec![0x22; 16]);
         m.flags = [((0, 0), 1), ((0, 1), 1), ((0, 2), 1)].into();
-        m.actions.insert((0, 0, 0), vec![1, 0, 7, 0, 0x3E, 1, 0, 0]);
-        m.actions.insert((0, 2, 0), vec![1, 0, 7, 0, 0x3E, 0, 0, 0]);
+        m.actions.insert((0, 0, 0), vec![1, 0, 7, 0, 0x3F, 1, 0, 0]);
+        m.actions.insert((0, 2, 0), vec![1, 0, 7, 0, 0x3F, 0, 0, 0]);
         m
     }
 }
@@ -209,7 +209,7 @@ fn reading_changes_nothing_and_is_repeatable() {
     assert!(a.is_complete());
     assert_eq!(a.common, [5, 255, 255]);
     let i = d.slot_info(1).unwrap();
-    assert_eq!((i.name.as_str(), i.dpi[3], i.lift, i.angle), ("Default", (8200, 8200), 5, None));
+    assert_eq!((i.name.as_str(), i.dpi[3], i.lift, i.angle), ("Office", (8200, 8200), 5, None));
     assert_eq!((d.mouse_firmware().unwrap(), d.dongle_firmware().unwrap(), d.selected_slot().unwrap()), (0x0117, None, 1));
     assert_eq!(Mouse::Rat6.firmware_name(0x0117), "1.17");
     assert_eq!((d.io.slots, d.io.open, d.io.writes), (before, None, 0));
@@ -317,7 +317,7 @@ fn lost_writes_are_repeated_or_reported() {
 fn missing_answers() {
     let mut d = sim();
     d.io.mute = 2;
-    assert_eq!(d.profile_name(1).unwrap(), "Default");
+    assert_eq!(d.profile_name(1).unwrap(), "Office");
     d.io.mute = 3;
     assert!(matches!(d.profile_name(1), Err(Error::NoReply(_))));
     assert_eq!(d.io.open, None, "a slot must not stay open");

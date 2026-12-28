@@ -1,6 +1,6 @@
 //! Profiles on disk, the preset library and backups.
-use crate::model::{Action, Command, Mouse, Profile, Protocol, Source, RAT8_DATA_LEN, RAT8_NAME_LEN, SLOT_LEN};
-use crate::{pr0, rat6};
+use crate::model::{Action, Command, Mouse, Profile, Protocol, RAT8_DATA_LEN, RAT8_NAME_LEN, SLOT_LEN};
+use crate::{keys, pr0, rat6};
 use crate::settings::Settings;
 use std::fs;
 use std::io::{self, Write};
@@ -107,22 +107,53 @@ pub struct Preset {
     pub command: Command,
 }
 
-/// The original's built-in command library.
+/// The built-in commands, from data/commands.tsv: number, group, name, description and what the command does.
+/// The number makes the id by which profiles and favourites know a command, so it must never change or be reused.
 pub fn presets() -> Vec<Preset> {
-    include_str!("../data/presets.tsv").lines().enumerate().filter_map(|(n, line)| {
-        let mut f = line.split('\t');
-        let (group, name, description, playback, actions) = (f.next()?, f.next()?, f.next()?, f.next()?, f.next()?);
-        // Stable ids, so assigning the same preset twice does not duplicate it in a profile.
-        let mut c = Command { id: format!("52415444-5753-4000-8000-{:012X}", n + 1), name: name.into(), playback: playback == "1", ..Default::default() };
-        for a in actions.split(',').filter(|a| !a.is_empty()) {
-            let p: Vec<&str> = a.split(':').collect();
-            let source = match *p.get(1)? { "k" => Source::Keyboard, "m" => Source::Mouse, _ => Source::Consumer };
-            let num = |i: usize| p.get(i)?.parse::<u16>().ok();
-            let a = Action { source, page: num(2)?, usage: num(3)?, value: num(4)? as u8, time: num(5)? };
-            match p[0] { "0" => &mut c.press, "1" => &mut c.repeat, _ => &mut c.release }.push(a);
-        }
-        Some(Preset { group, description, command: c })
+    include_str!("../data/commands.tsv").lines().map(|line| {
+        let f: Vec<&'static str> = line.split('\t').collect();
+        let &[number, group, name, description, steps] = f.as_slice() else { panic!("commands.tsv: {line}") };
+        let number: u32 = number.parse().expect("a command number");
+        let mut c = steps_of(steps).unwrap_or_else(|| panic!("commands.tsv: {line}"));
+        c.id = format!("52415444-5753-4000-8000-{number:012X}");
+        c.name = name.into();
+        Preset { group, description: if description.is_empty() { name } else { description }, command: c }
     }).collect()
+}
+pub fn preset(name: &str) -> Option<Command> {
+    presets().into_iter().map(|p| p.command).find(|c| c.name == name)
+}
+
+/// Reads "Ctrl + C", "Ctrl + wheel up", "button 1" or "media Mute", with the names from `keys`.
+fn steps_of(text: &str) -> Option<Command> {
+    let wheel = |s: &str| match s { "wheel up" => Some(true), "wheel down" => Some(false), _ => None };
+    let mut c = Command::default();
+    if let Some(n) = text.strip_prefix("button ") {
+        let n = n.parse().ok()?;
+        (c.press, c.repeat, c.release) = (vec![Action::mouse(n, true, 0)], vec![Action::mouse(n, true, 0)], vec![Action::mouse(n, false, 0)]);
+    } else if let Some(n) = text.strip_prefix("media ") {
+        c.press = vec![Action::media(keys::MEDIA.iter().find(|m| m.1 == n)?.0)];
+    } else if let Some(up) = wheel(text) {
+        c.press = vec![Action::wheel(up, 0)];
+        c.repeat = c.press.clone();
+    } else {
+        let mut held = vec![];
+        for part in text.split(" + ") {
+            if let Some(up) = wheel(part) {
+                c.press.push(Action::wheel(up, 0));
+                continue;
+            }
+            let name = match part { "Ctrl" => "Left Ctrl", "Shift" => "Left Shift", "Alt" => "Left Alt", "Super" => "Left Super", other => other };
+            let key = keys::KEYS.iter().find(|k| k.1 == name)?.0;
+            c.press.push(Action::key(key, true, 0));
+            held.push(key);
+        }
+        // A single key is held for as long as the button is.
+        if c.press.len() > 1 {
+            c.press.extend(held.iter().rev().map(|k| Action::key(*k, false, 0)));
+        }
+    }
+    Some(c)
 }
 
 /// The contents of the four slots of one mouse. Macros are only part of it for the R.A.T. 6.

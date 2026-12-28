@@ -44,8 +44,8 @@ pub struct Spec {
     pub max_name: usize,
     /// Mouse and dongle firmware shipped with the Windows software.
     pub firmware: (u16, Option<u8>),
-    pub default_profile: &'static str,
-    /// The mouse's id in .pr0 files, and the outer tag of its .xml files.
+    /// Ids of the mouse in .pr0 files, and the outer tag of its .xml files.
+    pub controller: &'static str,
     pub member: &'static str,
     pub xml_root: &'static str,
     /// Sensor named in the .xml files.
@@ -166,7 +166,7 @@ static DWS: Spec = Spec {
     poll_rates: &[125, 250, 500, 1000],
     max_name: 29,
     firmware: (25, Some(9)),
-    default_profile: include_str!("../data/default.pr0"),
+    controller: "D2A9B44D-29F6-4D1E-9FFB-BF1220160BAD",
     member: "E2ACEB80-605C-4B2C-88BB-09C7B3B08C0B",
     xml_root: "RATDWS",
     sensor: "PMW3389",
@@ -197,7 +197,7 @@ const RAT8: Spec = Spec {
     poll_rates: &[125, 250, 500, 1000, 2000],
     max_name: 23,
     firmware: (18, None),
-    default_profile: include_str!("../data/default-rat8.pr0"),
+    controller: "D2A9B44D-29F6-4D1E-9FFB-BF1220160BAB",
     member: "E2ACEB80-605C-4B2C-88BB-09C7B3B08C09",
     xml_root: "RAT8P",
     sensor: "PMW3389",
@@ -217,7 +217,7 @@ static RAT6PLUS: Spec = Spec {
     dpi_step: 100,
     precision_max: 12000,
     firmware: (6, None),
-    default_profile: include_str!("../data/default-rat6plus.pr0"),
+    controller: "FD2B497A-0963-4835-82BA-2F3303D37476",
     member: "A7F481F2-74A0-4411-8820-E5606B8E2CD1",
     xml_root: "RAT6P",
     layout: Some(Layout { dpi_len: 1, ..RAT8_LAYOUT }),
@@ -245,7 +245,7 @@ static RAT6: Spec = Spec {
     poll_rates: &[125, 250, 500, 1000],
     max_name: 29,
     firmware: (0x0117, None),
-    default_profile: include_str!("../data/default-rat6.pr0"),
+    controller: "D2A9B44D-29F6-4D1E-9FFB-BF1220160BAB",
     member: "7C1B1FD1-0C66-49D6-9E62-253B5F84EDCD",
     xml_root: "RAT6",
     sensor: "ADNS9800",

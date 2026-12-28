@@ -3,6 +3,8 @@ name = "ratNative"
 version = "1.4.0"
 edition = "2021"
 rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/VWSkogen/RAT_native"
 description = "Linux configuration tool for the Mad Catz R.A.T. DWS, R.A.T. 6, R.A.T. 6+ and R.A.T. 8+ mice"
 
 [lib]

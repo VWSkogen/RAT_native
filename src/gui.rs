@@ -772,7 +772,9 @@ impl App {
         }
         ui.add_space(12.0);
         ui.heading("About");
-        ui.label(format!("ratNative {}. An unofficial Linux port, not made or supported by Mad Catz.", env!("CARGO_PKG_VERSION")));
+        ui.label(format!("ratNative {}. Unofficial: not made or supported by Mad Catz.", env!("CARGO_PKG_VERSION")));
+        ui.label("Written by Claude Opus, an AI model by Anthropic, after analysing the Windows software with REA.");
+        ui.label("Directed and tested on real mice by VWSkogen. MIT licence.");
         ui.label(format!("Profiles are stored in {}", self.lib.dir.join("profiles").display()));
     }
 
@@ -961,7 +963,7 @@ impl App {
             3 if !self.mouse.spec().effects.is_empty() => self.tab = Tab::Lighting,
             _ => {
                 if self.editor.is_none() {
-                    let mut c = self.presets[4].command.clone();
+                    let mut c = ratnative::store::preset("Copy").unwrap();
                     c.press[1].time = 120;
                     c.release = c.press[..1].to_vec();
                     self.editor = Some(Editor::new(c, true));

@@ -18,6 +18,7 @@ install -Dm 755 /out/build/release/ratNative "$dir/usr/bin/ratNative"
 install -Dm 644 dist/70-ratNative.rules "$dir/usr/lib/udev/rules.d/70-ratNative.rules"
 install -Dm 644 dist/ratNative.svg "$dir/usr/share/icons/hicolor/scalable/apps/ratNative.svg"
 install -Dm 644 README.md "$dir/usr/share/doc/ratnative/README.md"
+install -Dm 644 LICENSE "$dir/usr/share/doc/ratnative/copyright"
 mkdir -p "$dir/usr/share/applications" "$dir/DEBIAN"
 sed 's/^Icon=.*/Icon=ratNative/' dist/ratNative.desktop > "$dir/usr/share/applications/ratNative.desktop"
 
@@ -40,7 +41,8 @@ Description: configure Mad Catz R.A.T. DWS, 6, 6+ and 8+ mice
  stored on the mouse, from a window or the command line. Includes a udev rule
  that lets the logged-in user configure the mouse without root.
  .
- This is an unofficial port, not made or supported by Mad Catz.
+ It was written by Claude Opus, an AI model, after analysing the Windows
+ software with REA. It is unofficial, not made or supported by Mad Catz.
 EOF
 
 # Apply the udev rule to a mouse that is already plugged in. There may be no udev, as in a container.

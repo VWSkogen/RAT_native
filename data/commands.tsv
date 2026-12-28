@@ -1,0 +1,171 @@
+11	Shortcuts	Undo	Take back the last change	Ctrl + Z
+201	Shortcuts	Redo	Bring back what was undone	Ctrl + Shift + Z
+12	Shortcuts	Redo (Ctrl+Y)	The same, for programs that use Ctrl+Y	Ctrl + Y
+43	Shortcuts	Select all	Mark everything	Ctrl + A
+4	Shortcuts	Cut	Move the selection to the clipboard	Ctrl + X
+5	Shortcuts	Copy	Put the selection on the clipboard	Ctrl + C
+6	Shortcuts	Paste	Insert what is on the clipboard	Ctrl + V
+202	Shortcuts	Copy in a terminal	Terminals use Ctrl+C for something else	Ctrl + Shift + C
+203	Shortcuts	Paste in a terminal	In many other programs this pastes plain text	Ctrl + Shift + V
+19	Shortcuts	Find	Search in the page or document	Ctrl + F
+22	Shortcuts	New	New document, or a new window in a browser	Ctrl + N
+21	Shortcuts	Open	Choose a file to open	Ctrl + O
+23	Shortcuts	Save	Save the document	Ctrl + S
+49	Shortcuts	Save as	Save the document under another name	Ctrl + Shift + S
+40	Shortcuts	Print	Open the print dialog	Ctrl + P
+20	Shortcuts	Send message	Send in many mail and chat programs	Ctrl + Enter
+7	Shortcuts	Left click	Left mouse button, held for as long as the button is	button 1
+8	Shortcuts	Right click	Right mouse button, held for as long as the button is	button 2
+1	Shortcuts	Middle click	What pressing the scroll wheel does	button 3
+2	Shortcuts	Mouse back	Previous page in browsers and file managers	button 4
+3	Shortcuts	Mouse forward	Next page in browsers and file managers	button 5
+45	Shortcuts	Scroll up	Turn the scroll wheel up	wheel up
+46	Shortcuts	Scroll down	Turn the scroll wheel down	wheel down
+34	Shortcuts	Zoom in	Ctrl and scroll wheel up	Ctrl + wheel up
+35	Shortcuts	Zoom out	Ctrl and scroll wheel down	Ctrl + wheel down
+204	Shortcuts	Normal size	Undo zooming	Ctrl + 0
+205	Shortcuts	Full screen	Turn full screen on or off in many programs	F11
+15	Shortcuts	New tab	Open a tab	Ctrl + T
+36	Shortcuts	Close tab	Close the tab you are on	Ctrl + W
+206	Shortcuts	Reopen tab	Open the last closed tab again	Ctrl + Shift + T
+25	Shortcuts	Next tab	Go one tab to the right	Ctrl + Tab
+24	Shortcuts	Previous tab	Go one tab to the left	Ctrl + Shift + Tab
+50	Shortcuts	Reload page	Load the page again	Ctrl + R
+207	Shortcuts	Address bar	Go to the address bar	Ctrl + L
+14	Shortcuts	Bookmark page	Add the page to the bookmarks	Ctrl + D
+39	Shortcuts	Browsing history	Show visited pages	Ctrl + H
+208	Shortcuts	Switch window	Go to the window used before this one	Alt + Tab
+48	Shortcuts	Close window	Close the window you are in	Alt + F4
+9	Shortcuts	Maximise window	Make the window fill the screen	Super + Up
+26	Shortcuts	Window to the left half	Put the window on the left half of the screen	Super + Left
+27	Shortcuts	Window to the right half	Put the window on the right half of the screen	Super + Right
+13	Shortcuts	Show desktop	Hide all windows, on desktops that use Super+D for it	Super + D
+209	Shortcuts	Lock screen	Lock the computer	Super + L
+44	Shortcuts	Launcher	Open the launcher or overview of the desktop	Left Super
+210	Shortcuts	Run a command	Open the box for running a command	Alt + F2
+211	Shortcuts	Terminal	Open a terminal, on many desktops	Ctrl + Alt + T
+66	Shortcuts	File manager	Open the file manager, on some desktops	Super + E
+41	Shortcuts	Screenshot	Take a picture of the screen	Print Screen
+42	Shortcuts	Screenshot of window	Take a picture of the window you are in	Alt + Print Screen
+28	Shortcuts	Play or pause	Start or pause music and video	media Play/Pause
+29	Shortcuts	Next track	Skip to the next track	media Next track
+30	Shortcuts	Previous track	Go back to the previous track	media Previous track
+212	Shortcuts	Stop playing	Stop music and video	media Stop
+31	Shortcuts	Volume up	Make the sound louder	media Volume up
+32	Shortcuts	Volume down	Make the sound quieter	media Volume down
+213	Shortcuts	Mute	Turn the sound off or on	media Mute
+214	Shortcuts	Calculator	Open the calculator	media Calculator
+77	Keys	A		A
+90	Keys	B		B
+88	Keys	C		C
+79	Keys	D		D
+69	Keys	E		E
+80	Keys	F		F
+81	Keys	G		G
+82	Keys	H		H
+74	Keys	I		I
+83	Keys	J		J
+84	Keys	K		K
+85	Keys	L		L
+92	Keys	M		M
+91	Keys	N		N
+75	Keys	O		O
+76	Keys	P		P
+67	Keys	Q		Q
+70	Keys	R		R
+78	Keys	S		S
+71	Keys	T		T
+73	Keys	U		U
+89	Keys	V		V
+68	Keys	W		W
+87	Keys	X		X
+72	Keys	Y		Y
+86	Keys	Z		Z
+93	Keys	1		1
+94	Keys	2		2
+95	Keys	3		3
+96	Keys	4		4
+97	Keys	5		5
+98	Keys	6		6
+99	Keys	7		7
+100	Keys	8		8
+101	Keys	9		9
+102	Keys	0		0
+126	Keys	Enter		Enter
+105	Keys	Esc		Esc
+124	Keys	Backspace		Backspace
+119	Keys	Tab		Tab
+123	Keys	Space		Space
+103	Keys	-		-
+104	Keys	=		=
+133	Keys	[		[
+134	Keys	]		]
+215	Keys	\		\
+216	Keys	Non-US #		Non-US #
+131	Keys	;		;
+130	Keys	'		'
+118	Keys	`		`
+127	Keys	,		,
+128	Keys	.		.
+129	Keys	/		/
+217	Keys	Caps Lock		Caps Lock
+106	Keys	F1		F1
+107	Keys	F2		F2
+108	Keys	F3		F3
+109	Keys	F4		F4
+110	Keys	F5		F5
+111	Keys	F6		F6
+112	Keys	F7		F7
+113	Keys	F8		F8
+114	Keys	F9		F9
+115	Keys	F10		F10
+116	Keys	F11		F11
+117	Keys	F12		F12
+148	Keys	Print Screen		Print Screen
+218	Keys	Scroll Lock		Scroll Lock
+149	Keys	Pause		Pause
+135	Keys	Insert		Insert
+136	Keys	Home		Home
+139	Keys	Page Up		Page Up
+137	Keys	Delete		Delete
+138	Keys	End		End
+140	Keys	Page Down		Page Down
+143	Keys	Right		Right
+141	Keys	Left		Left
+144	Keys	Down		Down
+142	Keys	Up		Up
+219	Keys	Num Lock		Num Lock
+220	Keys	Num /		Num /
+221	Keys	Num *		Num *
+222	Keys	Num -		Num -
+223	Keys	Num +		Num +
+224	Keys	Num Enter		Num Enter
+225	Keys	Num 1		Num 1
+226	Keys	Num 2		Num 2
+227	Keys	Num 3		Num 3
+228	Keys	Num 4		Num 4
+229	Keys	Num 5		Num 5
+230	Keys	Num 6		Num 6
+231	Keys	Num 7		Num 7
+232	Keys	Num 8		Num 8
+233	Keys	Num 9		Num 9
+234	Keys	Num 0		Num 0
+235	Keys	Num .		Num .
+125	Keys	Non-US \		Non-US \
+147	Keys	Menu		Menu
+236	Keys	Num =		Num =
+237	Keys	F13		F13
+238	Keys	F14		F14
+239	Keys	F15		F15
+240	Keys	F16		F16
+241	Keys	F17		F17
+242	Keys	F18		F18
+243	Keys	F19		F19
+121	Keys	Left Ctrl		Left Ctrl
+120	Keys	Left Shift		Left Shift
+122	Keys	Left Alt		Left Alt
+146	Keys	Left Super		Left Super
+244	Keys	Right Ctrl		Right Ctrl
+145	Keys	Right Shift		Right Shift
+245	Keys	Right Alt		Right Alt
+246	Keys	Right Super		Right Super

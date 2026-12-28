@@ -21,7 +21,7 @@ fn profile_files_round_trip() {
     c.playback = true;
     c.repeat = vec![Action::mouse(2, true, 0)];
     p.assign_command(11, c);
-    p.assign_command(12, store::presets().remove(4).command);
+    p.assign_command(12, store::preset("Copy").unwrap());
     let path = lib.new_path("a/b");
     assert_eq!(path.file_name().unwrap(), "a_b.pr0");
     store::save(&path, &p).unwrap();
@@ -53,9 +53,26 @@ fn bad_files_are_errors_not_crashes() {
 #[test]
 fn all_presets_are_usable() {
     let p = store::presets();
-    assert_eq!(p.len(), 149);
+    for (i, x) in p.iter().enumerate() {
+        assert!(!p[..i].iter().any(|o| o.command.id == x.command.id || (o.group, &o.command.name) == (x.group, &x.command.name)), "{} is there twice", x.command.name);
+    }
+    let copy = store::preset("Copy").unwrap();
+    assert_eq!(copy.press, [Action::key(224, true, 0), Action::key(6, true, 0), Action::key(6, false, 0), Action::key(224, false, 0)]);
+    assert_eq!(store::preset("Zoom out").unwrap().press, [Action::key(224, true, 0), Action::wheel(false, 0), Action::key(224, false, 0)]);
+    assert_eq!(copy.id, "52415444-5753-4000-8000-000000000005", "saved favourites go by this id");
     for x in &p {
         assert!(Mouse::ALL.iter().all(|m| x.command.kind(*m).is_some()), "{} has no press actions", x.command.name);
+    }
+}
+
+#[test]
+fn new_profiles_list_the_controls_of_their_mouse() {
+    for mouse in Mouse::ALL {
+        let file = pr0::parse(&pr0::write(&Profile::new(mouse, "x").to_node())).unwrap();
+        assert_eq!(Profile::mouse_of(&file), mouse);
+        let controls = file.find("controls").unwrap();
+        let known = |c: u32| controls.children.iter().any(|n| n.attr(&n.tag) == Some(&format!("0x{c:08X}")));
+        assert!(mouse.buttons().iter().all(|b| known(b.control)));
     }
 }
 
@@ -80,7 +97,7 @@ fn rat8_profiles_keep_their_mouse_and_lighting() {
     p.settings.poll_rate = 2000;
     p.settings.dpi[0] = Dpi { x: 50, y: 850, linked: false };
     p.assign_feature(Feature::DpiCycle, Some(7));
-    p.assign_command(8, store::presets().remove(4).command);
+    p.assign_command(8, store::preset("Copy").unwrap());
     let path = lib.new_path("Eight");
     store::save(&path, &p).unwrap();
     let q = store::load(&path).unwrap();

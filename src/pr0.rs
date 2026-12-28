@@ -1,10 +1,13 @@
-//! Reader and writer for the original's .pr0 profile files.
+//! Reader and writer for the Windows program's .pr0 profile files.
 //!
 //! The format is nested brackets: `[tag=value attr=value [child] ...]`.
 use crate::model::{new_guid, Action, Command, Mouse, Profile, Source};
 use crate::settings::Settings;
 
 const SHIFT_ID: &str = "13C71966-F0AA-471c-B684-A1A17F51DA73";
+/// Ids of the pointer (its x axis has the same, the y axis the next) and the scroll wheel.
+const POINTER: u32 = 0x10030;
+const WHEEL: u32 = 0x10038;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Node {
@@ -320,16 +323,51 @@ fn command_node(c: &Command) -> Node {
     n
 }
 
+/// A profile file without commands. It lists the mouse's controls, as the Windows program expects.
+fn empty_file(mouse: Mouse) -> Node {
+    let spec = mouse.spec();
+    let hex = |v: u32| format!("0x{v:08X}");
+    let with = |mut n: Node, children: Vec<Node>| {
+        n.children = children;
+        n
+    };
+    let control = |tag: &str, id: u32, name: &str| Node::new(tag, &[(tag, &hex(id)), ("name", name)]);
+    let pointer = |axes: Vec<Node>| with(control("mousepointer", POINTER, "Cursor"), axes);
+    let axes = || vec![control("mouseaxis", POINTER, "X Axis"), control("mouseaxis", POINTER + 1, "Y Axis")];
+
+    let mut buttons: Vec<_> = spec.buttons.iter().filter(|b| b.wheel.is_none()).collect();
+    buttons.sort_by_key(|b| b.control);
+    // The file format has a three-way mode switch after the last button. These mice do not have one.
+    let mode = buttons.last().map_or(0, |b| b.control + 1);
+    let modes = (0..3).map(|i| {
+        let mut n = control("button", mode + i, &format!("Mode {}", i + 1));
+        n.set("latchable", "false");
+        n
+    }).collect();
+    let mut controls = vec![pointer(axes()), control("mouseaxis", WHEEL, "Scroll Wheel")];
+    controls.extend(buttons.iter().map(|b| control("button", b.control, b.name)));
+    controls.push(with(control("slider", mode, "Mode"), modes));
+
+    let speed = axes().into_iter().map(|mut a| {
+        a.set("envelope", "sensitivity");
+        with(a, vec![Node::new("sensitivity", &[("sensitivity", "0x0000001D")])])
+    }).collect();
+    let shift = with(Node::new("shift", &[("shift", SHIFT_ID), ("name", "Unshifted")]), vec![with(Node::new("assignments", &[]), vec![pointer(speed)])]);
+    let member = Node::new("member", &[("member", spec.member), ("name", &format!("Mad Catz {}", spec.name)), ("shortname", spec.xml_root)]);
+    let controller = with(
+        Node::new("controller", &[("controller", spec.controller), ("group", "Mice")]),
+        vec![member, with(Node::new("controls", &[]), controls), with(Node::new("shifts", &[]), vec![shift])],
+    );
+    with(Node::new("profile", &[("profile", "Default"), ("version", "0x00000003")]), vec![with(Node::new("controllers", &[]), vec![controller])])
+}
+
 fn control_of(n: &Node) -> Option<u32> {
     n.number(&n.tag)
 }
 
 impl Profile {
     pub fn new(mouse: Mouse, name: &str) -> Self {
-        let root = parse(mouse.spec().default_profile).expect("built-in default profile");
-        let mut p = Self::from_node(root, mouse, Settings::new(mouse)).expect("built-in default profile");
-        p.name = name.into();
-        p
+        Self { mouse, name: name.into(), commands: vec![], assignments: vec![None; mouse.buttons().len()], settings: Settings::new(mouse), base: empty_file(mouse) }
     }
 
     /// The mouse a profile file was made for. Files that do not say are taken as DWS files.

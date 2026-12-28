@@ -26,6 +26,7 @@ chmod +x "$tools/appimagetool"
 dir=$out/AppDir
 install -Dm 755 "$out/build/release/ratNative" "$dir/usr/bin/ratNative"
 install -Dm 644 dist/70-ratNative.rules "$dir/usr/share/ratNative/70-ratNative.rules"
+install -Dm 644 LICENSE "$dir/usr/share/doc/ratNative/LICENSE"
 install -m 644 dist/ratNative.svg "$dir/ratNative.svg"
 sed 's/^Icon=.*/Icon=ratNative/' dist/ratNative.desktop > "$dir/ratNative.desktop"
 ln -sfn usr/bin/ratNative "$dir/AppRun"
