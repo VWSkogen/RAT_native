@@ -1,7 +1,32 @@
-# R.A.T Native
+# ratNative – Mad Catz R.A.T. mouse software for Linux
 
-Configure a Mad Catz R.A.T. DWS, R.A.T. 6, R.A.T. 6+ or R.A.T. 8+ mouse on Linux. This is an unofficial Rust port of the
-Windows software for these mice (version 1.0.70, and 7.0.60.3 for the R.A.T. 6), with a window and a command line.
+Set up a Mad Catz R.A.T. gaming mouse on Linux: buttons, macros, DPI and lighting. If you are looking for a Mad Catz
+driver for Linux: the mouse itself already works without one, and this program does what the Windows software does on top
+of that. It has a window and a command line, and stores the settings in the mouse.
+
+| Mouse | Also written as | USB ID (shown by `lsusb`) |
+| --- | --- | --- |
+| R.A.T. DWS | RAT DWS | `0738:0c09` or `0738:bc09` |
+| R.A.T. 6 | RAT 6, RAT6 | `0738:1732` |
+| R.A.T. 6+ | RAT 6+, RAT6+ | `12cf:0c04` or `12cf:0398` |
+| R.A.T. 8+ | RAT 8+, RAT8+ | `12cf:0c05` or `12cf:0399` |
+
+Other R.A.T. mice, including older ones with a similar name but another USB ID, are not supported. The R.A.T. DWS has no
+lighting settings.
+
+[Download the latest version](https://github.com/VWSkogen/RAT_native/releases/latest) (`.deb` or AppImage), then see
+[Install](#install).
+
+![Choosing what each button of a R.A.T. 8+ does](docs/buttons.png)
+
+![DPI levels, polling rate and lift height of a R.A.T. 8+](docs/settings.png)
+
+![Lighting effects and colours of a R.A.T. 8+](docs/lighting.png)
+
+This is an unofficial Rust port of the Windows software for these mice (version 1.0.70, and 7.0.60.3 for the R.A.T. 6). It
+is not made or supported by Mad Catz.
+
+## What has been tried
 
 **The R.A.T. 6+ part has not been tried on a real mouse yet.** It was written from the Windows program's code and tested
 against a simulated mouse. On the other mice, these parts have been tried or not:
