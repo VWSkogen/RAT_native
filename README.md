@@ -97,6 +97,9 @@ The R.A.T. 6 (USB `0738:1732`) is a different mouse from the R.A.T. 6+, with its
   so you are asked before such a profile is overwritten.
 - A command has room for 16 actions each for press, hold and release. A key press takes two.
 - Lift height goes from 0.3 to 3 mm. There is no sensor angle and no calibration.
+- The colour of the light at the profile button cannot be chosen. The mouse's firmware (1.17) fixes it per slot: off, red, blue
+  and magenta. Only its brightness can be set, for all slots at once. To tell profiles apart by a colour of your own, give one
+  of the three lighting zones a different colour in each profile.
 - Backups include the macros.
 
 ## What is different from the Windows program
