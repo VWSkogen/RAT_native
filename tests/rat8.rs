@@ -272,3 +272,49 @@ fn rat6plus_and_rat8_do_not_accept_each_others_files() {
     let text = store::backup_text(&dws);
     assert_eq!(store::parse_backup(text.split_once('\n').unwrap().1).unwrap(), dws);
 }
+
+#[test]
+fn commands_of_which_the_mouse_skips_a_part() {
+    let key = || vec![Action::key(4, true, 0), Action::key(4, false, 50)];
+    let c = |press, repeat, release| Command { id: new_guid(), name: "x".into(), playback: false, press, repeat, release, extra: vec![] };
+    for m in Mouse::ALL {
+        let block = matches!(m, Mouse::Rat6Plus | Mouse::Rat8);
+        assert_eq!(c(key(), vec![], key()).is_cut_short(m), block, "{m:?}");
+        assert_eq!(c(key(), key(), vec![]).is_cut_short(m), block, "{m:?}");
+        assert!(!c(key(), vec![], vec![]).is_cut_short(m), "{m:?}");
+    }
+    let mut l = c(key(), vec![], vec![]);
+    l.playback = true;
+    assert!(!l.is_cut_short(Mouse::Rat8));
+}
+
+#[test]
+fn single_mouse_buttons_are_not_macros() {
+    let preset = |n: &str| store::presets().into_iter().find(|p| p.command.name == n).unwrap().command;
+    for mouse in [Mouse::Rat8, Mouse::Rat6Plus] {
+        let mut d = sim_of(mouse);
+        let mut p = Profile::new(mouse, "x");
+        for (b, n) in ["Left Click", "Right Click", "SCROLL CLICK", "Back", "Forwards"].into_iter().enumerate() {
+            assert!(!preset(n).is_cut_short(mouse), "{n}");
+            p.assign_command(b, preset(n));
+        }
+        d.apply(4, &p, |_| {}).unwrap();
+        let at = |b: usize| 80 + 5 * mouse.buttons()[b].index as usize;
+        assert_eq!([0, 1, 2, 3, 4].map(|b| d.io.data[3][at(b)..][..5].to_vec()), [1u8, 2, 4, 8, 16].map(|m| vec![1, m, 0, 0, 0]));
+        assert!(d.io.macros.is_empty());
+
+        // Anything more than holding one button is still a macro.
+        let hold = preset("Left Click");
+        let click = Command { press: vec![Action::mouse(1, true, 0), Action::mouse(1, false, 0)], repeat: vec![], release: vec![], ..hold.clone() };
+        let double = Command { press: [click.press.clone(), click.press.clone()].concat(), ..click.clone() };
+        let late = Command { press: vec![Action::mouse(1, true, 100)], ..hold.clone() };
+        let other = Command { release: vec![Action::mouse(2, false, 0)], ..hold.clone() };
+        let repeating = Command { playback: true, ..hold.clone() };
+        for c in [click, double, late, other, repeating, preset("Scroll Up")] {
+            assert_eq!(c.kind(mouse), Some(Kind::Macro), "{c:?}");
+        }
+        assert_eq!(hold.kind(mouse), Some(Kind::Button));
+    }
+    // The other mice get them as before.
+    assert_eq!([Mouse::Dws, Mouse::Rat6].map(|m| preset("Left Click").kind(m)), [Some(Kind::Macro); 2]);
+}

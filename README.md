@@ -4,9 +4,14 @@ Configure a Mad Catz R.A.T. DWS, R.A.T. 6, R.A.T. 6+ or R.A.T. 8+ mouse on Linux
 Windows software for these mice (version 1.0.70, and 7.0.60.3 for the R.A.T. 6), with a window and a command line.
 
 **The R.A.T. 6+ part has not been tried on a real mouse yet.** It was written from the Windows program's code and tested
-against a simulated mouse. On a real R.A.T. 8+, reading, backing up and writing back settings have been tried, but not yet
-macros, lighting or calibration. On a real R.A.T. 6, writing a profile with macros, lighting and DPI to a slot, reading it back
-and clearing it have been tried, but not yet how the macros and light effects behave in use. Save a backup first (Support page), and try a slot you do not use.
+against a simulated mouse. On the other mice, these parts have been tried or not:
+
+- R.A.T. 8+: reading, backing up and writing back settings, lighting, keyboard macros, loops and
+  mouse buttons (also for dragging) work. Scrolling and media actions in macros, and calibration, have not been tried yet.
+- R.A.T. 6: writing a profile with macros, lighting and DPI to a slot, reading it back and clearing it work. How the macros
+  and light effects behave in use has not been tried yet.
+
+Save a backup first (Support page), and try a slot you do not use.
 
 ## Install
 
@@ -72,6 +77,14 @@ the `.pr0`; it holds the DPI, lighting and other settings.
 
 `ratNative help` lists the commands for use in a terminal or script. With more than one mouse plugged in, add
 `--mouse dws`, `--mouse 6`, `--mouse 6+` or `--mouse 8+`.
+
+### R.A.T. 8+ and 6+
+
+The R.A.T. 8+ plays only the first part of a command: if it has Press steps, the While held and Release steps are skipped.
+This was seen on a real mouse, with the same data that the Windows program sends. The 6+ uses the same format, so it probably
+does the same. The command editor warns about it. Loop works, and stops when the button is let go.
+Left Click, Right Click, Scroll Click, Back and Forwards are stored as ordinary mouse buttons, which stay down for as long as
+you hold the button. The Windows program sends them as macros, and then the mouse gives one short click.
 
 ### R.A.T. 6
 

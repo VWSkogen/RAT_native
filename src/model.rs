@@ -24,6 +24,8 @@ pub struct Spec {
     pub wireless: bool,
     /// Lighting effects of the mouse. None at all means it has no lighting that can be set.
     pub effects: &'static [Effect],
+    /// Where the three lighting zones are, as far as that is known.
+    pub zones: [&'static str; 3],
     /// Brightness of the DPI and profile lights can be set.
     pub indicators: bool,
     /// The sensor's angle can be set.
@@ -144,6 +146,7 @@ impl Mouse {
 }
 
 static DWS: Spec = Spec {
+    zones: ZONES,
     name: "R.A.T. DWS",
     id: "dws",
     vid: 0x0738,
@@ -171,7 +174,9 @@ static DWS: Spec = Spec {
     home: [Some(6), None, None, Some(5)],
     layout: Some(Layout { poll: 114, snap: 2, snap_on: 1, lift: 1, angle: 0, dpi: 4, dpi_len: 2, buttons: 28, button_len: 6, macro_name: 21, macro_flag: 1 }),
 };
+const ZONES: [&str; 3] = ["Zone 1", "Zone 2", "Zone 3"];
 const RAT8: Spec = Spec {
+    zones: ["Below thumb wheel", "DPI button", "Logo"],
     name: "R.A.T. 8+",
     id: "8+",
     vid: 0x12CF,
@@ -202,6 +207,7 @@ const RAT8: Spec = Spec {
 };
 const RAT8_LAYOUT: Layout = Layout { poll: 0, snap: 2, snap_on: 0x80, lift: 3, angle: 7, dpi: 18, dpi_len: 2, buttons: 80, button_len: 5, macro_name: 25, macro_flag: 3 };
 static RAT6PLUS: Spec = Spec {
+    zones: ZONES,
     name: "R.A.T. 6+",
     id: "6+",
     pids: [0x0C04, 0x0398],
@@ -218,6 +224,7 @@ static RAT6PLUS: Spec = Spec {
     ..RAT8
 };
 static RAT6: Spec = Spec {
+    zones: ZONES,
     name: "R.A.T. 6",
     id: "6",
     vid: 0x0738,
@@ -378,6 +385,8 @@ pub struct Command {
 pub enum Kind {
     Keys,
     Media,
+    /// An ordinary mouse button, down for as long as the button is held.
+    Button,
     Macro,
 }
 
@@ -400,14 +409,28 @@ impl Command {
         out
     }
 
+    /// The mouse button (1 is left) that this command stands for, if it does nothing but hold one down.
+    fn as_button(&self) -> Option<u16> {
+        let [a] = self.press.as_slice() else { return None };
+        let same = |o: &Action, value| *o == Action { value, ..a.clone() };
+        let ok = a.source == Source::Mouse && a.page == 9 && (1..=5).contains(&a.usage) && a.value == 1 && a.time == 0
+            && !self.playback && self.repeat.iter().all(|o| same(o, 1)) && self.release.iter().all(|o| same(o, 0));
+        ok.then_some(a.usage)
+    }
+
     /// Simple key combinations and media keys live in the button table; the rest needs macro memory.
     /// `None` means the command has no press actions and the original ignores it.
     /// The R.A.T. 6+ and 8+ have no button code for media keys, so there they are macros.
+    /// They do have codes for mouse buttons. The original sends those as macros too, but then a real 8+ gives
+    /// one short click, whether the button is held or not.
     /// The R.A.T. 6 stores every kind in the same way; there this is only for display.
     pub fn kind(&self, mouse: Mouse) -> Option<Kind> {
         let d = self.distinct();
         if d.is_empty() {
             return None;
+        }
+        if mouse.protocol() == Protocol::Block && self.as_button().is_some() {
+            return Some(Kind::Button);
         }
         Some(if d.iter().all(|a| a.source == Source::Keyboard) {
             let mods = d.iter().filter(|a| is_modifier(a)).count();
@@ -419,6 +442,12 @@ impl Command {
         } else {
             Kind::Macro
         })
+    }
+
+    /// True if the mouse leaves out the hold and release actions. A real R.A.T. 8+ plays only the first block of
+    /// a macro. The 6+ is assumed to do the same, as it takes the same format. The original has no remedy either.
+    pub fn is_cut_short(&self, mouse: Mouse) -> bool {
+        mouse.protocol() == Protocol::Block && !self.press.is_empty() && self.as_button().is_none() && !(self.repeat.is_empty() && self.release.is_empty())
     }
 
     fn write_button(&self, kind: Kind, out: &mut [u8]) {
@@ -435,6 +464,7 @@ impl Command {
                 let u = self.distinct().last().map_or(0, |a| a.usage).to_le_bytes();
                 out[..5].copy_from_slice(&[3, u[0], u[1], 0, 0]);
             }
+            Kind::Button => out[..5].copy_from_slice(&[1, 1 << (self.as_button().unwrap_or(1) - 1), 0, 0, 0]),
             Kind::Macro => out[0] = 6,
         }
     }

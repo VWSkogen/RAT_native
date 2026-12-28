@@ -62,6 +62,10 @@ fn main() {
         if Feature::ALL.iter().any(|f| p.settings.feature(*f).is_none() && taken(f)) {
             continue;
         }
+        // Another one: the 6+ and 8+ get ordinary mouse buttons instead of macros that click once.
+        if p.commands.iter().any(|c| c.kind(mouse) == Some(Kind::Button)) {
+            continue;
+        }
         if show_input {
             let s = &p.settings;
             let mut n: Vec<u16> = s.dpi.iter().chain([&s.precision]).flat_map(|d| [d.x, d.y]).collect();

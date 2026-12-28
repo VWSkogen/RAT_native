@@ -1,7 +1,7 @@
 //! The command and macro editor.
 use eframe::egui::{self, Event, Key, RichText};
 use ratnative::keys::{self, KEYS, MEDIA, MOUSE};
-use ratnative::model::{Action, Command, Kind, MAX_ACTIONS};
+use ratnative::model::{Action, Command, Kind, Mouse, MAX_ACTIONS};
 use std::time::Instant;
 
 pub enum Outcome {
@@ -100,9 +100,10 @@ impl Editor {
         raw.modifiers = Default::default();
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome {
+    pub fn show(&mut self, ctx: &egui::Context, mouse: Mouse) -> Outcome {
         let mut out = Outcome::Open;
-        let height = (ctx.screen_rect().height() - 260.0).max(140.0);
+        let cut_short = self.advanced && self.command.is_cut_short(mouse);
+        let height = (ctx.screen_rect().height() - if cut_short { 310.0 } else { 260.0 }).max(140.0);
         egui::Modal::new("editor".into()).show(ctx, |ui| {
             ui.set_width((ctx.screen_rect().width() - 80.0).min(860.0));
             ui.heading(if self.is_new { "New command" } else { "Edit command" });
@@ -124,6 +125,11 @@ impl Editor {
                 }
             });
             ui.separator();
+            if cut_short {
+                let name = mouse.spec().name;
+                let probably = if mouse == Mouse::Rat8 { "" } else { "probably " };
+                ui.label(RichText::new(format!("The {name} {probably}skips the While held and Release steps of this command. To repeat the Press steps while the button is held, use Loop.")).color(super::WARN));
+            }
             ui.horizontal(|ui| {
                 let empty = self.command.press.is_empty();
                 let named = !self.command.name.trim().is_empty();
@@ -141,8 +147,11 @@ impl Editor {
                 if ui.button("Cancel").clicked() {
                     out = Outcome::Cancel;
                 }
-                if self.command.kind(ratnative::model::Mouse::Dws) == Some(Kind::Keys) {
+                if self.command.kind(Mouse::Dws) == Some(Kind::Keys) {
                     ui.weak("Sent as one key combination, held while the button is held.");
+                }
+                if self.command.kind(mouse) == Some(Kind::Button) {
+                    ui.weak("Works as an ordinary mouse button, held while the button is held.");
                 }
             });
         });

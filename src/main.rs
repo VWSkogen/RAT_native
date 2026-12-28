@@ -112,6 +112,7 @@ fn check(path: &Path) -> Res<()> {
         match (p.command_for(i), feature) {
             (Some(c), _) => println!("{:<20} {} ({})", b.name, c.name, match c.kind(p.mouse) {
                 Some(model::Kind::Macro) => "macro",
+                Some(model::Kind::Button) => "mouse button",
                 Some(_) => "keys",
                 None => "empty, ignored",
             }),

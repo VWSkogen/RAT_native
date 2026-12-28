@@ -704,8 +704,8 @@ impl App {
             ui.end_row();
             // As in the original, only the settings that the chosen effect uses are shown.
             if l.effect != Effect::Rainbow {
-                for (i, z) in l.zones.iter_mut().enumerate() {
-                    ui.label(format!("Zone {} colour", i + 1));
+                for (z, name) in l.zones.iter_mut().zip(self.mouse.spec().zones) {
+                    ui.label(format!("{name} colour"));
                     ui.horizontal(|ui| {
                         ui.color_edit_button_srgb(z);
                         for (v, n) in z.iter_mut().zip(["Red ", "Green ", "Blue "]) {
@@ -816,7 +816,7 @@ impl App {
             }
         }
         if let Some(e) = &mut self.editor {
-            match e.show(ctx) {
+            match e.show(ctx, self.mouse) {
                 editor::Outcome::Open => {}
                 editor::Outcome::Cancel => self.editor = None,
                 editor::Outcome::Save => {
@@ -963,6 +963,7 @@ impl App {
                 if self.editor.is_none() {
                     let mut c = self.presets[4].command.clone();
                     c.press[1].time = 120;
+                    c.release = c.press[..1].to_vec();
                     self.editor = Some(Editor::new(c, true));
                 }
             }
