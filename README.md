@@ -8,8 +8,9 @@ against a simulated mouse. On the other mice, these parts have been tried or not
 
 - R.A.T. 8+: reading, backing up and writing back settings, lighting, keyboard macros, loops and
   mouse buttons (also for dragging) work. Scrolling and media actions in macros, and calibration, have not been tried yet.
-- R.A.T. 6: writing a profile with macros, lighting and DPI to a slot, reading it back and clearing it work. How the macros
-  and light effects behave in use has not been tried yet.
+- R.A.T. 6: backing up, writing a profile to a slot, reading it back and clearing it, lighting, macros (also While held and
+  Release steps), mouse buttons and media keys work, and the profile is still there after unplugging. Changing the lift height
+  or the brightness of the DPI and profile lights, restoring a backup, and a factory reset have not been tried yet.
 
 Save a backup first (Support page), and try a slot you do not use.
 

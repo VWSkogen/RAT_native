@@ -224,7 +224,7 @@ static RAT6PLUS: Spec = Spec {
     ..RAT8
 };
 static RAT6: Spec = Spec {
-    zones: ZONES,
+    zones: ["Logo below side buttons", "DPI button", "R.A.T. 6 logo"],
     name: "R.A.T. 6",
     id: "6",
     vid: 0x0738,
