@@ -19,6 +19,7 @@ install -Dm 644 dist/70-ratNative.rules "$dir/usr/lib/udev/rules.d/70-ratNative.
 install -Dm 644 dist/ratNative.svg "$dir/usr/share/icons/hicolor/scalable/apps/ratNative.svg"
 install -Dm 644 README.md "$dir/usr/share/doc/ratnative/README.md"
 install -Dm 644 LICENSE "$dir/usr/share/doc/ratnative/copyright"
+install -Dm 644 /out/THIRD-PARTY-LICENCES.txt "$dir/usr/share/doc/ratnative/THIRD-PARTY-LICENCES.txt"
 mkdir -p "$dir/usr/share/applications" "$dir/DEBIAN"
 sed 's/^Icon=.*/Icon=ratNative/' dist/ratNative.desktop > "$dir/usr/share/applications/ratNative.desktop"
 

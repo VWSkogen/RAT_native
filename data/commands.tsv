@@ -36,15 +36,19 @@
 39	Shortcuts	Browsing history	Show visited pages	Ctrl + H
 208	Shortcuts	Switch window	Go to the window used before this one	Alt + Tab
 48	Shortcuts	Close window	Close the window you are in	Alt + F4
-9	Shortcuts	Maximise window	Make the window fill the screen	Super + Up
-26	Shortcuts	Window to the left half	Put the window on the left half of the screen	Super + Left
-27	Shortcuts	Window to the right half	Put the window on the right half of the screen	Super + Right
+9	Shortcuts	Maximise window	Make the window fill the screen, on desktops that use Super+Up for it	Super + Up
+247	Shortcuts	Maximise window (COSMIC)	Make the window fill the screen, on the COSMIC desktop	Super + M
+26	Shortcuts	Window to the left half	Put the window on the left half of the screen, on desktops that use Super+Left for it	Super + Left
+27	Shortcuts	Window to the right half	Put the window on the right half of the screen, on desktops that use Super+Right for it	Super + Right
 13	Shortcuts	Show desktop	Hide all windows, on desktops that use Super+D for it	Super + D
-209	Shortcuts	Lock screen	Lock the computer	Super + L
+209	Shortcuts	Lock screen	Lock the computer, on GNOME, KDE and others that use Super+L	Super + L
+248	Shortcuts	Lock screen (COSMIC)	Lock the computer, on the COSMIC desktop	Super + Esc
 44	Shortcuts	Launcher	Open the launcher or overview of the desktop	Left Super
 210	Shortcuts	Run a command	Open the box for running a command	Alt + F2
-211	Shortcuts	Terminal	Open a terminal, on many desktops	Ctrl + Alt + T
-66	Shortcuts	File manager	Open the file manager, on some desktops	Super + E
+211	Shortcuts	Terminal	Open a terminal, on GNOME, KDE and others that use Ctrl+Alt+T	Ctrl + Alt + T
+249	Shortcuts	Terminal (COSMIC)	Open a terminal, on the COSMIC desktop	Super + T
+66	Shortcuts	File manager	Open the file manager, on desktops that use Super+E for it	Super + E
+250	Shortcuts	File manager (COSMIC)	Open the file manager, on the COSMIC desktop	Super + F
 41	Shortcuts	Screenshot	Take a picture of the screen	Print Screen
 42	Shortcuts	Screenshot of window	Take a picture of the window you are in	Alt + Print Screen
 28	Shortcuts	Play or pause	Start or pause music and video	media Play/Pause

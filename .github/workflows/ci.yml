@@ -77,12 +77,13 @@ jobs:
           sudo apt-get install -qy --no-install-recommends "./target/package/ratnative_${version}_amd64.deb"
           test "$(/usr/bin/ratNative --version)" = "ratNative $version"
           test -f /usr/lib/udev/rules.d/70-ratNative.rules
+          grep -q "UBUNTU FONT LICENCE" /usr/share/doc/ratnative/THIRD-PARTY-LICENCES.txt
           sudo apt-get remove -qy ratnative
           test ! -e /usr/bin/ratNative
       - name: Collect the release files
         run: |
           mkdir release
-          cp target/package/*.AppImage target/package/*.deb dist/70-ratNative.rules release/
+          cp target/package/*.AppImage target/package/*.deb target/package/THIRD-PARTY-LICENCES.txt LICENSE dist/70-ratNative.rules release/
           cd release && sha256sum -- * > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

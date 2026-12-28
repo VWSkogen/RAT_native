@@ -47,8 +47,8 @@ owner, and are used here only to say which mice the program works with.
 **The R.A.T. 6+ part has not been tried on a real mouse yet.** It was written from the Windows program's code and tested
 against a simulated mouse. On the other mice, these parts have been tried or not:
 
-- R.A.T. 8+: reading, backing up and writing back settings, lighting, keyboard macros, loops and
-  mouse buttons (also for dragging) work. Scrolling and media actions in macros, and calibration, have not been tried yet.
+- R.A.T. 8+: reading, backing up and writing back settings, lighting, keyboard macros, loops,
+  mouse buttons (also for dragging), and scrolling and media keys in macros work. Calibration has not been tried yet.
 - R.A.T. 6: backing up and restoring, writing a profile to a slot, reading it back and clearing it, lighting, macros (also
   While held and Release steps), mouse buttons and media keys work, and the profile is still there after unplugging. The mouse
   stores the lift height and the brightness of the DPI and profile lights as set, but their effect has not been judged. A
@@ -182,4 +182,6 @@ their memory layout.
 ## Licence
 
 [MIT](LICENSE). The licence covers only what was made for this project. It gives no rights to anything that belongs to Mad Catz.
-The libraries this program uses have their own licences.
+The libraries and fonts this program uses have their own licences. The `.deb` installs their texts as
+`/usr/share/doc/ratnative/THIRD-PARTY-LICENCES.txt`; for the AppImage they are a separate file on the Releases page, and
+also inside the AppImage.
