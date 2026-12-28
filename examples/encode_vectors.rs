@@ -1,5 +1,5 @@
 //! Development aid: prints random profiles, or their encoding, for comparison with the original encoder.
-//! Arguments: `input` or `output`, then `dws`, `6+` or `8+`.
+//! Arguments: `input` or `output`, then `dws`, `6+` or `8+`. The R.A.T. 6 has no such encoding.
 use ratnative::{model::*, settings::*};
 
 struct Rng(u64);
@@ -15,7 +15,7 @@ impl Rng {
 fn main() {
     let show_input = std::env::args().nth(1).as_deref() == Some("input");
     let id = std::env::args().nth(2).unwrap_or("dws".into());
-    let mouse = Mouse::ALL.into_iter().find(|m| m.spec().id == id).expect("dws, 6+ or 8+");
+    let mouse = Mouse::ALL.into_iter().find(|m| m.spec().id == id && *m != Mouse::Rat6).expect("dws, 6+ or 8+");
     let (spec, count) = (mouse.spec(), mouse.buttons().len());
     let mut r = Rng(0x9E37_79B9_7F4A_7C15);
     for _ in 0..20_000 {
@@ -30,10 +30,10 @@ fn main() {
         p.settings.precision = dpi(spec.precision_max);
         p.settings.poll_rate = spec.poll_rates[r.n(spec.poll_rates.len() as u64) as usize];
         p.settings.angle_snap = r.n(2) == 1;
-        if spec.lighting {
+        if !spec.effects.is_empty() {
             let mut c = || [r.n(256) as u8, r.n(256) as u8, r.n(256) as u8];
             let zones = [c(), c(), c()];
-            p.settings.lighting = Lighting { effect: Effect::ALL[r.n(5) as usize], speed: (r.n(60) as u16 + 1) * 1000, brightness: r.n(256) as u8, zones };
+            p.settings.lighting = Lighting { effect: spec.effects[r.n(5) as usize], speed: (r.n(60) as u16 + 1) * 1000, brightness: r.n(256) as u8, zones };
         }
         for f in Feature::ALL {
             let b = r.n(20) as usize;
@@ -68,9 +68,10 @@ fn main() {
             n.extend([s.poll_rate, s.angle_snap as u16]);
             n.extend(Feature::ALL.map(|f| s.feature(f).map_or(255, |b| spec.buttons[b].xml as u16)));
             n.push(slot as u16);
-            if spec.lighting {
+            if !spec.effects.is_empty() {
                 let l = &s.lighting;
-                n.extend([l.effect as u16, l.speed, l.brightness as u16]);
+                let effect = spec.effects.iter().position(|e| *e == l.effect).unwrap_or(0);
+                n.extend([effect as u16, l.speed, l.brightness as u16]);
                 n.extend(l.zones.iter().flatten().map(|v| *v as u16));
             }
             let n: Vec<_> = n.iter().map(u16::to_string).collect();

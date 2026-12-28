@@ -60,6 +60,7 @@ jobs:
           test "$("$app" --appimage-extract-and-run --version)" = "ratNative $version"
           "$app" --appimage-extract-and-run check data/default.pr0
           "$app" --appimage-extract-and-run check data/default-rat8.pr0
+          "$app" --appimage-extract-and-run check data/default-rat6.pr0
       - name: Check that the .deb installs, runs and uninstalls
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)

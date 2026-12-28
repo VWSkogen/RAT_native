@@ -1,11 +1,12 @@
 # R.A.T Native
 
-Configure a Mad Catz R.A.T. DWS, R.A.T. 6+ or R.A.T. 8+ mouse on Linux. This is an unofficial Rust port of the
-Windows software for these mice (version 1.0.70), with a window and a command line.
+Configure a Mad Catz R.A.T. DWS, R.A.T. 6, R.A.T. 6+ or R.A.T. 8+ mouse on Linux. This is an unofficial Rust port of the
+Windows software for these mice (version 1.0.70, and 7.0.60.3 for the R.A.T. 6), with a window and a command line.
 
 **The R.A.T. 6+ part has not been tried on a real mouse yet.** It was written from the Windows program's code and tested
 against a simulated mouse. On a real R.A.T. 8+, reading, backing up and writing back settings have been tried, but not yet
-macros, lighting or calibration. Save a backup first (Support page), and try a slot you do not use.
+macros, lighting or calibration. On a real R.A.T. 6, writing a profile with macros, lighting and DPI to a slot, reading it back
+and clearing it have been tried, but not yet how the macros and light effects behave in use. Save a backup first (Support page), and try a slot you do not use.
 
 ## Install
 
@@ -57,12 +58,12 @@ the mouse that is plugged in. If several are plugged in, or none, choose one at 
 
 1. Pick or create a profile on the left.
 2. On **Programming**, choose a button, then click a command for it. **New command** records keys and macros.
-3. On **Settings**, set DPI, polling rate, precision aim and angle snapping. The R.A.T. 6+ and 8+ also have a **Lighting** page.
+3. On **Settings**, set DPI, polling rate, precision aim and angle snapping. The R.A.T. 6, 6+ and 8+ also have a **Lighting** page.
 4. Press **Apply** on one of the four slots at the bottom. That writes the profile to the mouse and makes it active.
 
 Profiles are stored on the mouse, so they keep working when this program is closed and on other computers.
 Changes are saved on this computer as you make them, but reach the mouse only when you press Apply. Lift height,
-sensor angle and calibration are the exception: they belong to the whole mouse and are sent straight away.
+sensor angle, calibration and the brightness of the R.A.T. 6's DPI and profile lights are the exception: they belong to the whole mouse and are sent straight away.
 
 A profile belongs to one kind of mouse and cannot be sent to another.
 
@@ -70,14 +71,26 @@ A profile belongs to one kind of mouse and cannot be sent to another.
 the `.pr0`; it holds the DPI, lighting and other settings.
 
 `ratNative help` lists the commands for use in a terminal or script. With more than one mouse plugged in, add
-`--mouse dws`, `--mouse 6+` or `--mouse 8+`.
+`--mouse dws`, `--mouse 6`, `--mouse 6+` or `--mouse 8+`.
+
+### R.A.T. 6
+
+The R.A.T. 6 (USB `0738:1732`) is a different mouse from the R.A.T. 6+, with its own protocol:
+
+- The mouse does not tell which buttons have DPI up, DPI down, DPI cycle and precision aim. This program keeps a note of that in
+  the profiles it writes. For a profile made with the Windows program, a backup can only put them back on their usual buttons,
+  so you are asked before such a profile is overwritten.
+- A command has room for 16 actions each for press, hold and release. A key press takes two.
+- Lift height goes from 0.3 to 3 mm. There is no sensor angle and no calibration.
+- Backups include the macros.
 
 ## What is different from the Windows program
 
 - Firmware updates are not included. They need the Windows tool.
 - There is no automatic profile switching per program and no translation. The Windows code contains the switching, but it
   is not connected for these mice. The same goes for lighting on the DWS.
-- Backup and restore of the mouse memory is new. It does not include macro contents, which the original never reads back.
+- Backup and restore of the mouse memory is new. Except on the R.A.T. 6, it does not
+  include macro contents, which the original never reads back.
 - Every settings write is read back and checked.
 - The original has a few bugs that are not copied. Setting the lift height or angle could overwrite neighbouring settings,
   Clear zeroed values that the factory settings contain, and turning precision aim off disabled its button even when
@@ -90,10 +103,11 @@ the `.pr0`; it holds the DPI, lighting and other settings.
 
 ```
 cargo test                                  # uses a simulated mouse
-# On a real mouse; these write slot 4 back with the values it already has:
+# On a real mouse; these write slot 4 back with the values it already has, on the R.A.T. 6 after trying a test profile there:
 cargo test --test hardware -- --ignored --exact rewriting_the_same_bytes_is_acknowledged         # DWS
-cargo test --test hardware -- --ignored --exact rat6_rewriting_the_same_settings_is_acknowledged # 6+
+cargo test --test hardware -- --ignored --exact rat6plus_rewriting_the_same_settings_is_acknowledged # 6+
 cargo test --test hardware -- --ignored --exact rat8_rewriting_the_same_settings_is_acknowledged # 8+
+cargo test --test hardware -- --ignored --exact rat6_slot_4_stores_a_profile_and_nothing_else_changes # 6
 ```
 
 `dist/appimage.sh` builds the AppImage and `dist/deb.sh` the Debian package. Both need Docker.
@@ -102,5 +116,5 @@ GitHub Actions tests every push to `main` and every pull request with simulated 
 To release, set the version in `Cargo.toml`, run `cargo test` to update `Cargo.lock`, commit, and push a matching tag
 such as `v1.1.0`.
 
-`src/device.rs` has the DWS protocol and `src/rat8.rs` that of the 6+ and 8+. `src/model.rs` describes the mice (`Spec`) and
+`src/device.rs` has the DWS protocol, `src/rat8.rs` that of the 6+ and 8+, and `src/rat6.rs` that of the R.A.T. 6. `src/model.rs` describes the mice (`Spec`) and
 their memory layout.

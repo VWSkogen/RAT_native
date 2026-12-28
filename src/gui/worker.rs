@@ -15,6 +15,7 @@ pub enum Job {
     Reset,
     Lift(u8),
     Angle(i8),
+    Indicators([u8; 2]),
     Calibrate,
     Backup(PathBuf),
     Restore(store::Backup),
@@ -28,11 +29,14 @@ pub enum Pick {
 }
 pub struct MouseInfo {
     pub dongle_fw: Option<u8>,
-    pub mouse_fw: u8,
+    pub mouse_fw: u16,
     pub active: u8,
     pub names: [String; 4],
     pub lift: u8,
-    pub angle: i8,
+    pub angle: Option<i8>,
+    pub indicators: Option<[u8; 2]>,
+    /// Slots that lose something for good when overwritten, see `Device::has_hidden_buttons`.
+    pub hidden: [bool; 4],
 }
 pub enum Msg {
     Connected(Mouse, bool),
@@ -54,8 +58,12 @@ fn info(d: &mut Device) -> device::Result<MouseInfo> {
     for (i, n) in names.iter_mut().enumerate() {
         *n = d.profile_name(i as u8 + 1)?;
     }
+    let mut hidden = [false; 4];
+    for (i, h) in hidden.iter_mut().enumerate() {
+        *h = d.has_hidden_buttons(i as u8 + 1)?;
+    }
     let common = d.slot_info(active)?;
-    Ok(MouseInfo { dongle_fw, mouse_fw, active, names, lift: common.lift, angle: common.angle })
+    Ok(MouseInfo { dongle_fw, mouse_fw, active, names, lift: common.lift, angle: common.angle, indicators: d.indicators()?, hidden })
 }
 
 fn perform(mouse: Mouse, job: Job, say: &dyn Fn(Msg)) -> Result<String, String> {
@@ -95,6 +103,11 @@ fn perform(mouse: Mouse, job: Job, say: &dyn Fn(Msg)) -> Result<String, String> 
                 progress("Setting sensor angle");
                 d.set_angle(v)?;
                 "Sensor angle set".into()
+            }
+            Job::Indicators(v) => {
+                progress("Setting brightness");
+                d.set_indicators(v)?;
+                "Brightness set".into()
             }
             Job::Calibrate => {
                 d.start_calibration()?;

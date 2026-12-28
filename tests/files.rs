@@ -105,19 +105,19 @@ fn feature_report_sizes_come_from_the_descriptor() {
 }
 
 #[test]
-fn rat6_profiles_keep_their_mouse_and_limits() {
+fn rat6plus_profiles_keep_their_mouse_and_limits() {
     let dir = scratch("rat6");
     let lib = store::Library::open(dir.clone()).unwrap();
-    let mut p = Profile::new(Mouse::Rat6, "Six");
+    let mut p = Profile::new(Mouse::Rat6Plus, "Six");
     p.settings.precision = Dpi::both(12000);
     let path = lib.new_path("Six");
     store::save(&path, &p).unwrap();
     let q = store::load(&path).unwrap();
-    assert_eq!((q.mouse, &q.settings), (Mouse::Rat6, &p.settings));
+    assert_eq!((q.mouse, &q.settings), (Mouse::Rat6Plus, &p.settings));
     assert!(pr0::decode_text(&std::fs::read(path.with_extension("xml")).unwrap()).contains("<RAT6P>"));
     std::fs::remove_dir_all(dir).unwrap();
 
-    let wild = Settings::from_xml("<RAT6P><DpiValues><Dpi X='16000' Y='850'/></DpiValues></RAT6P>", Mouse::Rat6).unwrap();
+    let wild = Settings::from_xml("<RAT6P><DpiValues><Dpi X='16000' Y='850'/></DpiValues></RAT6P>", Mouse::Rat6Plus).unwrap();
     assert_eq!((wild.dpi[0].x, wild.dpi[0].y), (12000, 800));
 }
 

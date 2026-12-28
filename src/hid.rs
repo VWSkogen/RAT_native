@@ -11,6 +11,10 @@ use std::path::{Path, PathBuf};
 pub trait Transport {
     fn set_feature(&mut self, report: &[u8]) -> io::Result<()>;
     fn get_feature(&mut self, id: u8) -> io::Result<Vec<u8>>;
+    /// The next input report, or `None` if there is none within the time. Only the R.A.T. 6 answers this way.
+    fn read_input(&mut self, _timeout_ms: i32) -> io::Result<Option<Vec<u8>>> {
+        Ok(None)
+    }
     fn sleep(&mut self, ms: u64) {
         std::thread::sleep(std::time::Duration::from_millis(ms));
     }
@@ -69,6 +73,16 @@ impl Transport for Hidraw {
         Ok(buf)
     }
 
+    fn read_input(&mut self, timeout_ms: i32) -> io::Result<Option<Vec<u8>>> {
+        if !wait_readable(&self.file, timeout_ms)? {
+            return Ok(None);
+        }
+        let mut buf = vec![0; 4096];
+        let n = (&self.file).read(&mut buf)?;
+        buf.truncate(n);
+        Ok(Some(buf))
+    }
+
     fn lock(&mut self) -> io::Result<()> {
         // SAFETY: plain flock on an fd we own. Keeps the GUI and CLI from interleaving packets.
         if unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_EX) } < 0 {
@@ -81,6 +95,18 @@ impl Transport for Hidraw {
         // SAFETY: as above.
         unsafe { libc::flock(self.file.as_raw_fd(), libc::LOCK_UN) };
     }
+}
+
+/// False if nothing arrived in time.
+fn wait_readable(f: &File, timeout_ms: i32) -> io::Result<bool> {
+    let mut p = libc::pollfd { fd: f.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+    // SAFETY: one valid pollfd.
+    let r = unsafe { libc::poll(&mut p, 1, timeout_ms) };
+    if r >= 0 {
+        return Ok(r > 0);
+    }
+    let e = io::Error::last_os_error();
+    if e.kind() == io::ErrorKind::Interrupted { Ok(false) } else { Err(e) }
 }
 
 /// The size of each feature report in a HID descriptor, including the id byte.
@@ -155,6 +181,12 @@ pub enum Event {
 }
 
 pub fn parse_event(d: &[u8], mouse: Mouse) -> Option<Event> {
+    if mouse == Mouse::Rat6 {
+        return match d {
+            [0xFF, 0x0D, p @ 0..=3, ..] => Some(Event::ProfileSwitched(p + 1)),
+            _ => None,
+        };
+    }
     if d.len() < 5 || d[0] != 3 {
         return None;
     }
@@ -176,17 +208,7 @@ pub fn read_events(path: &Path, mouse: Mouse, mut on_event: impl FnMut(Option<Ev
     let mut f = File::open(path)?;
     let mut buf = [0u8; 4096];
     loop {
-        let mut p = libc::pollfd { fd: f.as_raw_fd(), events: libc::POLLIN, revents: 0 };
-        // SAFETY: one valid pollfd.
-        let r = unsafe { libc::poll(&mut p, 1, 500) };
-        if r < 0 {
-            let e = io::Error::last_os_error();
-            if e.kind() == io::ErrorKind::Interrupted {
-                continue;
-            }
-            return Err(e);
-        }
-        let ev = if r > 0 {
+        let ev = if wait_readable(&f, 500)? {
             let n = f.read(&mut buf)?;
             match parse_event(&buf[..n], mouse) {
                 None => continue,

@@ -34,7 +34,7 @@ fn sim() -> Device<Sim> {
 fn sim_of(mouse: Mouse) -> Device<Sim> {
     let data = (0..4u8).map(|s| (0..RAT8_DATA_LEN).map(|i| (i as u8).wrapping_mul(7).wrapping_add(s)).collect()).collect();
     Device::new(
-        Sim { data, names: vec![vec![0; RAT8_NAME_LEN]; 4], macros: HashMap::new(), selected: 0, reloads: 0, writes: 0, command: vec![0; 2053], bulk: HashMap::new(), busy: 2, left: 0, garble: 0, corrupt: false, gone: false, firmware: mouse.spec().firmware.0 },
+        Sim { data, names: vec![vec![0; RAT8_NAME_LEN]; 4], macros: HashMap::new(), selected: 0, reloads: 0, writes: 0, command: vec![0; 2053], bulk: HashMap::new(), busy: 2, left: 0, garble: 0, corrupt: false, gone: false, firmware: mouse.spec().firmware.0 as u8 },
         mouse,
     )
 }
@@ -184,7 +184,7 @@ fn common_settings_change_one_byte_in_every_slot() {
     d.set_lift_height(2).unwrap();
     assert_eq!(d.io.writes, writes, "nothing is written when nothing changes");
     let i = d.slot_info(1).unwrap();
-    assert_eq!((i.lift, i.angle), (2, -30));
+    assert_eq!((i.lift, i.angle), (2, Some(-30)));
     assert_eq!((d.mouse_firmware().unwrap(), d.dongle_firmware().unwrap()), (18, None));
 }
 
@@ -206,7 +206,7 @@ fn backup_and_restore_round_trip() {
 fn files_for_the_other_mouse_and_oversized_macros_are_refused_before_writing() {
     let mut d = sim();
     assert!(matches!(d.apply(1, &Profile::new(Mouse::Dws, "x"), |_| {}), Err(Error::Invalid(_))));
-    let dws = store::Backup { mouse: Mouse::Dws, slots: vec![vec![0; 256]; 4] };
+    let dws = store::Backup { mouse: Mouse::Dws, slots: vec![vec![0; 256]; 4], common: vec![] };
     assert!(matches!(d.restore(&dws, |_| {}), Err(Error::Invalid(_))));
     let mut p = sample();
     p.assign_command(0, Profile::new_command("Long", (0..498).map(|i| Action::key(4, i % 2 == 0, 300)).collect()));
@@ -233,10 +233,10 @@ fn switching_a_feature_off_disables_its_own_button() {
 }
 
 #[test]
-fn rat6_differs_in_dpi_format_and_scroll_order() {
-    let mut d = sim_of(Mouse::Rat6);
+fn rat6plus_differs_in_dpi_format_and_scroll_order() {
+    let mut d = sim_of(Mouse::Rat6Plus);
     let was = d.io.data[1].clone();
-    let mut p = Profile::new(Mouse::Rat6, "Six");
+    let mut p = Profile::new(Mouse::Rat6Plus, "Six");
     assert_eq!(p.settings.dpi[3].x, 12000);
     p.settings.dpi[0].x = 900;
     p.settings.precision.x = 12000;
@@ -254,13 +254,13 @@ fn rat6_differs_in_dpi_format_and_scroll_order() {
 }
 
 #[test]
-fn rat6_and_rat8_do_not_accept_each_others_files() {
+fn rat6plus_and_rat8_do_not_accept_each_others_files() {
     // Their memory has the same size but not the same layout.
-    let (mut six, mut eight) = (sim_of(Mouse::Rat6), sim());
+    let (mut six, mut eight) = (sim_of(Mouse::Rat6Plus), sim());
     assert!(matches!(six.apply(1, &Profile::new(Mouse::Rat8, "x"), |_| {}), Err(Error::Invalid(_))));
     let text = store::backup_text(&six.backup(|_| {}).unwrap());
     let b = store::parse_backup(&text).unwrap();
-    assert_eq!(b.mouse, Mouse::Rat6);
+    assert_eq!(b.mouse, Mouse::Rat6Plus);
     assert!(matches!(eight.restore(&b, |_| {}), Err(Error::Invalid(_))));
     assert_eq!((six.io.writes, eight.io.writes), (0, 0));
     six.restore(&b, |_| {}).unwrap();
@@ -268,7 +268,7 @@ fn rat6_and_rat8_do_not_accept_each_others_files() {
     let (_, headless) = text.split_once('\n').unwrap();
     assert!(store::parse_backup(headless).unwrap_err().contains("which mouse"));
     assert!(store::parse_backup(&text.replace("6+", "DWS")).is_err(), "the size must fit the named mouse");
-    let dws = store::Backup { mouse: Mouse::Dws, slots: vec![vec![7; 256]; 4] };
+    let dws = store::Backup { mouse: Mouse::Dws, slots: vec![vec![7; 256]; 4], common: vec![] };
     let text = store::backup_text(&dws);
     assert_eq!(store::parse_backup(text.split_once('\n').unwrap().1).unwrap(), dws);
 }

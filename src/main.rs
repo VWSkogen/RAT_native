@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 const HELP: &str = "\
-ratNative - configure a Mad Catz R.A.T. DWS, 6+ or 8+ mouse on Linux
+ratNative - configure a Mad Catz R.A.T. DWS, 6, 6+ or 8+ mouse on Linux
 
 Run without arguments to open the window. Commands:
 
@@ -20,20 +20,26 @@ Run without arguments to open the window. Commands:
   ratNative clear SLOT               reset one slot to default buttons and settings
   ratNative factory-reset            reset all four slots
   ratNative lift 0|1|2|3             lift height: 0 dynamic, 1 calibrated, 2 = 2 mm, 3 = 3 mm
-  ratNative angle DEGREES            sensor angle, -30 to 30
-  ratNative calibrate                calibrate the sensor to your surface
+                                     R.A.T. 6: 1 to 10, in steps of 0.3 mm
+  ratNative angle DEGREES            sensor angle, -30 to 30 (not on the R.A.T. 6)
+  ratNative lights DPI PROFILE       brightness of the DPI and profile lights, 0 to 255 (R.A.T. 6)
+  ratNative calibrate                calibrate the sensor to your surface (not on the R.A.T. 6)
   ratNative backup FILE              save all four slots from the mouse
-  ratNative restore FILE             write a backup to the mouse (macros are not included)
+  ratNative restore FILE             write a backup to the mouse (macros are only included for the R.A.T. 6)
   ratNative presets                  list the built-in commands
   ratNative watch                    print profile, DPI and sleep events until Ctrl+C
 
 Options:
-  --yes              do not ask before clear, factory-reset and restore
-  --mouse dws|6+|8+  which mouse to use, when more than one is plugged in
-  --device PATH      use this hidraw node instead of searching
+  --yes                do not ask before overwriting or clearing anything
+  --mouse dws|6|6+|8+  which mouse to use, when more than one is plugged in
+  --device PATH        use this hidraw node instead of searching
 
 A profile or backup only works with the kind of mouse it was made for.
 ";
+
+/// See `Device::has_hidden_buttons`.
+pub const HIDDEN: &str = "The profile in this slot was made with another program. Which buttons it uses for DPI and precision aim \
+cannot be read from the mouse, so a backup can only bring those back on their usual buttons. Overwrite it?";
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -48,9 +54,9 @@ fn choose(wanted: Option<Mouse>) -> Result<(Mouse, PathBuf), String> {
     }
     let mut all = hid::find_all();
     match all.len() {
-        0 => Err("No supported mouse found. Plug in a R.A.T. DWS dongle, a R.A.T. 6+ or a R.A.T. 8+.".into()),
+        0 => Err("No supported mouse found. Plug in a R.A.T. DWS dongle, or a R.A.T. 6, 6+ or 8+.".into()),
         1 => Ok(all.remove(0)),
-        _ => Err("More than one mouse is plugged in. Add --mouse dws, --mouse 6+ or --mouse 8+.".into()),
+        _ => Err(format!("More than one mouse is plugged in. Add --mouse with one of these: {}.", all.iter().map(|m| m.0.spec().id).collect::<Vec<_>>().join(", "))),
     }
 }
 
@@ -113,7 +119,7 @@ fn check(path: &Path) -> Res<()> {
             _ => {}
         }
     }
-    if p.mouse.spec().lighting {
+    if !p.mouse.spec().effects.is_empty() {
         let l = &s.lighting;
         let zones = l.zones.map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));
         println!("Lighting: {}, {} s, brightness {}, zones {}", l.effect.label(), l.speed as f32 / 1000.0, l.brightness, zones.join(" "));
@@ -138,7 +144,7 @@ fn run(mut args: Vec<String>) -> Res<()> {
         Some(i) => {
             args.remove(i);
             let id = if i < args.len() { args.remove(i) } else { String::new() };
-            Some(Mouse::ALL.into_iter().find(|m| id.eq_ignore_ascii_case(m.spec().id)).ok_or("--mouse must be dws, 6+ or 8+")?)
+            Some(Mouse::ALL.into_iter().find(|m| id.eq_ignore_ascii_case(m.spec().id)).ok_or("--mouse must be dws, 6, 6+ or 8+")?)
         }
         None => None,
     };
@@ -182,12 +188,16 @@ fn run(mut args: Vec<String>) -> Res<()> {
                 if let Some(v) = d.dongle_firmware()? {
                     println!("Dongle firmware: {v}");
                 }
-                println!("Mouse firmware:  {}", d.mouse_firmware()?);
+                println!("Mouse firmware:  {}", d.mouse.firmware_name(d.mouse_firmware()?));
                 println!("Active profile:  {}", d.selected_slot()?);
                 for s in 1..=4 {
                     let i = d.slot_info(s)?;
                     let dpi = i.dpi.map(|(x, y)| if x == y { x.to_string() } else { format!("{x}x{y}") });
-                    println!("Slot {s}: {:<29} DPI {}, lift {}, angle {}", i.name, dpi.join("/"), i.lift, i.angle);
+                    let angle = i.angle.map_or(String::new(), |a| format!(", angle {a}"));
+                    println!("Slot {s}: {:<29} DPI {}, lift {}{angle}", i.name, dpi.join("/"), d.mouse.lift_name(i.lift).to_lowercase());
+                }
+                if let Some([dpi, profile]) = d.indicators()? {
+                    println!("Light brightness: DPI {dpi}, profile {profile}");
                 }
                 Ok(())
             })?;
@@ -202,13 +212,21 @@ fn run(mut args: Vec<String>) -> Res<()> {
             if p.loses_left_click() {
                 confirm("This profile stops the left button from clicking. Continue?", yes)?;
             }
-            connect(Some(p.mouse))?.1.exclusive(|d| d.apply(s, &p, say))?;
+            let mut d = connect(Some(p.mouse))?.1;
+            if d.exclusive(|d| d.has_hidden_buttons(s))? {
+                confirm(HIDDEN, yes)?;
+            }
+            d.exclusive(|d| d.apply(s, &p, say))?;
             println!("Applied \"{}\" to slot {s}", p.name);
         }
         "clear" => {
             let s = slot(1)?;
             confirm(&format!("Reset profile slot {s} on the mouse?"), yes)?;
-            dongle()?.1.exclusive(|d| { d.clear(s)?; d.reload() })?;
+            let mut d = dongle()?.1;
+            if d.exclusive(|d| d.has_hidden_buttons(s))? {
+                confirm(HIDDEN, yes)?;
+            }
+            d.exclusive(|d| { d.clear(s)?; d.reload() })?;
             println!("Slot {s} cleared");
         }
         "factory-reset" => {
@@ -217,15 +235,23 @@ fn run(mut args: Vec<String>) -> Res<()> {
             println!("Mouse reset");
         }
         "lift" => {
-            let v = arg(1)?.parse().map_err(|_| "Lift height must be 0 to 3")?;
+            let v = arg(1)?.parse().map_err(|_| "The lift height must be a number. See: ratNative help")?;
             dongle()?.1.exclusive(|d| d.set_lift_height(v))?;
         }
         "angle" => {
             let v = arg(1)?.parse().map_err(|_| "Angle must be between -30 and 30")?;
             dongle()?.1.exclusive(|d| d.set_angle(v))?;
         }
+        "lights" => {
+            let level = |i: usize| -> Res<u8> { Ok(arg(i)?.parse().map_err(|_| "Brightness must be 0 to 255")?) };
+            let levels = [level(1)?, level(2)?];
+            dongle()?.1.exclusive(|d| d.set_indicators(levels))?;
+        }
         "calibrate" => {
             let (path, mut d) = dongle()?;
+            if !d.mouse.spec().calibration {
+                return Err(format!("The {} has no calibration", d.mouse.spec().name).into());
+            }
             println!("Move the mouse at a constant speed over the surface until this finishes.");
             calibrate(&path, &mut d)?;
             println!("Calibration succeeded");

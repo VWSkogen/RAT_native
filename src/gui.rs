@@ -52,12 +52,13 @@ struct Link {
     asleep: bool,
     lift: u8,
     angle: i8,
+    indicators: [u8; 2],
 }
 
 struct App {
     /// The mouse the window is showing. Profiles, buttons and settings follow it.
     mouse: Mouse,
-    links: [Link; 2],
+    links: [Link; Mouse::ALL.len()],
     lib: Library,
     /// Profiles for the shown mouse.
     profiles: Vec<(PathBuf, String)>,
@@ -165,7 +166,7 @@ impl App {
         // Open questions and the calibration window were about the other mouse.
         self.confirm = None;
         self.calibrating = None;
-        if self.tab == Tab::Lighting && !mouse.spec().lighting {
+        if self.tab == Tab::Lighting && mouse.spec().effects.is_empty() {
             self.tab = Tab::Programming;
         }
         self.open_first();
@@ -253,7 +254,7 @@ impl App {
     fn pick(&self, kind: Pick, ctx: &egui::Context) {
         let name = match kind {
             Pick::Export => self.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-            _ => format!("rat-{}-backup.txt", match self.mouse { Mouse::Dws => "dws", Mouse::Rat6 => "6plus", Mouse::Rat8 => "8plus" }),
+            _ => format!("rat-{}-backup.txt", match self.mouse { Mouse::Dws => "dws", Mouse::Rat6 => "6", Mouse::Rat6Plus => "6plus", Mouse::Rat8 => "8plus" }),
         };
         worker::pick(self.mouse, kind, name, self.msg_tx.clone(), ctx.clone());
     }
@@ -282,7 +283,13 @@ impl App {
             Pick::Backup => self.send_to(mouse, Job::Backup(path)),
             Pick::Restore => match store::load_backup(&path) {
                 Ok(b) if b.mouse != self.mouse => self.fail(format!("This backup is from a {}, not a {}", b.mouse.spec().name, self.mouse.spec().name)),
-                Ok(b) => self.ask("Overwrite all four profiles on the mouse with this backup? Macros are not part of a backup.", Action::Send(b.mouse, Job::Restore(b))),
+                Ok(b) => {
+                    let text = match b.mouse {
+                        Mouse::Rat6 => "Overwrite all four profiles on the mouse with this backup? DPI and precision aim go back to their usual buttons in profiles that were made with another program.",
+                        _ => "Overwrite all four profiles on the mouse with this backup? Macros are not part of a backup.",
+                    };
+                    self.ask(text, Action::Send(b.mouse, Job::Restore(b)))
+                }
                 Err(e) => self.fail(e),
             },
         }
@@ -309,7 +316,7 @@ impl App {
                 Msg::Progress(s) => self.busy = Some(s),
                 Msg::Info(m, i) => {
                     let connected = self.links[m as usize].connected;
-                    self.links[m as usize] = Link { connected, asleep: false, lift: i.lift, angle: i.angle, info: Some(i) };
+                    self.links[m as usize] = Link { connected, asleep: false, lift: i.lift, angle: i.angle.unwrap_or(0), indicators: i.indicators.unwrap_or_default(), info: Some(i) };
                 }
                 Msg::Done(r) => {
                     self.busy = None;
@@ -361,7 +368,7 @@ impl App {
             }
             ui.add_space(16.0);
             for (t, n) in [(Tab::Programming, "Programming"), (Tab::Settings, "Settings"), (Tab::Lighting, "Lighting"), (Tab::Support, "Support")] {
-                if t != Tab::Lighting || self.mouse.spec().lighting {
+                if t != Tab::Lighting || !self.mouse.spec().effects.is_empty() {
                     ui.selectable_value(&mut self.tab, t, RichText::new(n).size(15.0));
                 }
             }
@@ -431,6 +438,7 @@ impl App {
                 let slot = i as u8 + 1;
                 let active = self.info().is_some_and(|m| m.active == slot);
                 let name = self.info().map_or("", |m| m.names[i].as_str());
+                let hidden = self.info().is_some_and(|m| m.hidden[i]);
                 let title = RichText::new(format!("{slot}  {}", if name.is_empty() { "(no name)" } else { name }));
                 ui.group(|ui| {
                     ui.set_min_width(ui.available_width());
@@ -442,14 +450,17 @@ impl App {
                         ui.add_enabled_ui(ready, |ui| {
                             if ui.button(RichText::new("Apply").strong()).on_hover_text("Send the open profile to this slot").clicked() {
                                 let job = Job::Apply(slot, Box::new(self.profile.clone()));
-                                if self.profile.loses_left_click() {
+                                if hidden {
+                                    self.ask(crate::HIDDEN, Action::Send(self.mouse, job));
+                                } else if self.profile.loses_left_click() {
                                     self.ask("With this profile the left button will no longer click. Apply it anyway?", Action::Send(self.mouse, job));
                                 } else {
                                     self.send(job);
                                 }
                             }
                             if ui.button("Clear").on_hover_text("Reset this slot to default").clicked() {
-                                self.ask(format!("Reset profile {slot} on the mouse to its default buttons and settings?"), Action::Send(self.mouse, Job::Clear(slot)));
+                                let text = if hidden { crate::HIDDEN.into() } else { format!("Reset profile {slot} on the mouse to its default buttons and settings?") };
+                                self.ask(text, Action::Send(self.mouse, Job::Clear(slot)));
                             }
                         });
                     });
@@ -631,29 +642,46 @@ impl App {
                 ui.label("Lift height");
                 ui.add_enabled_ui(ready, |ui| {
                     ui.horizontal(|ui| {
-                        for (v, n) in [(0, "Dynamic"), (1, "Calibrated"), (2, "2 mm"), (3, "3 mm")] {
+                        for &(v, n) in spec.lift {
                             if ui.selectable_label(self.link().lift == v, n).clicked() && self.link().lift != v {
                                 self.send(Job::Lift(v));
                             }
                         }
-                        if ui.button("Calibrate").clicked() {
+                        if spec.calibration && ui.button("Calibrate").clicked() {
                             self.calibrating = Some(Instant::now());
                             self.send(Job::Calibrate);
                         }
                     });
                 });
                 ui.end_row();
-                ui.label("Sensor angle");
-                ui.add_enabled_ui(ready, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add(egui::Slider::new(&mut self.link().angle, -30..=30).suffix("°"));
-                        let angle = self.link().angle;
-                        if ui.add_enabled(self.info().map(|m| m.angle) != Some(angle), egui::Button::new("Set")).clicked() {
-                            self.send(Job::Angle(angle));
-                        }
+                if spec.angle {
+                    ui.label("Sensor angle");
+                    ui.add_enabled_ui(ready, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.add(egui::Slider::new(&mut self.link().angle, -30..=30).suffix("°"));
+                            let angle = self.link().angle;
+                            if ui.add_enabled(self.info().and_then(|m| m.angle) != Some(angle), egui::Button::new("Set")).clicked() {
+                                self.send(Job::Angle(angle));
+                            }
+                        });
                     });
-                });
-                ui.end_row();
+                    ui.end_row();
+                }
+                if spec.indicators {
+                    ui.label("Light brightness");
+                    ui.add_enabled_ui(ready, |ui| {
+                        ui.horizontal(|ui| {
+                            let [dpi, profile] = &mut self.link().indicators;
+                            ui.add(egui::Slider::new(dpi, 0..=255).text("DPI"));
+                            ui.add(egui::Slider::new(profile, 0..=255).text("Profile"));
+                            let now = self.link().indicators;
+                            if ui.add_enabled(self.info().and_then(|m| m.indicators) != Some(now), egui::Button::new("Set")).clicked() {
+                                self.send(Job::Indicators(now));
+                            }
+                        });
+                    });
+                    ui.end_row();
+                }
             });
         });
         if self.profile.settings != before {
@@ -669,8 +697,8 @@ impl App {
         egui::Grid::new("light").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
             ui.label("Effect");
             ui.horizontal(|ui| {
-                for e in Effect::ALL {
-                    ui.selectable_value(&mut l.effect, e, e.label());
+                for e in self.mouse.spec().effects {
+                    ui.selectable_value(&mut l.effect, *e, e.label());
                 }
             });
             ui.end_row();
@@ -710,7 +738,7 @@ impl App {
         ui.heading("Firmware");
         match self.info() {
             Some(m) => {
-                let text = |mouse: u8, dongle: Option<u8>| format!("mouse {mouse}{}", dongle.map_or(String::new(), |d| format!(", dongle {d}")));
+                let text = |mouse: u16, dongle: Option<u8>| format!("mouse {}{}", self.mouse.firmware_name(mouse), dongle.map_or(String::new(), |d| format!(", dongle {d}")));
                 let (mouse, dongle) = self.mouse.spec().firmware;
                 ui.label(format!("Installed: {}", text(m.mouse_fw, m.dongle_fw)));
                 if m.mouse_fw < mouse || m.dongle_fw < dongle {
@@ -723,7 +751,10 @@ impl App {
         }
         ui.add_space(12.0);
         ui.heading("Backup");
-        ui.label("Saves settings and button assignments from all four slots. Macro contents are not included.");
+        ui.label(match self.mouse {
+            Mouse::Rat6 => "Saves settings, button assignments and macros from all four slots.",
+            _ => "Saves settings and button assignments from all four slots. Macro contents are not included.",
+        });
         let ready = self.ready();
         ui.horizontal(|ui| {
             if ui.add_enabled(ready, egui::Button::new("Save backup")).clicked() {
@@ -735,7 +766,7 @@ impl App {
         });
         ui.add_space(12.0);
         ui.heading("Reset");
-        ui.label("Clears all four slots, the lift height and the sensor angle on the mouse. Profiles on this computer are kept.");
+        ui.label("Clears all four slots and the settings of the whole mouse. Profiles on this computer are kept.");
         if ui.add_enabled(ready, egui::Button::new("Reset mouse")).clicked() {
             self.ask("Reset all four profiles on the mouse to their defaults?", Action::Send(self.mouse, Job::Reset));
         }
@@ -927,7 +958,7 @@ impl App {
             0 => self.tab = Tab::Programming,
             1 => self.tab = Tab::Settings,
             2 => self.tab = Tab::Support,
-            3 if self.mouse.spec().lighting => self.tab = Tab::Lighting,
+            3 if !self.mouse.spec().effects.is_empty() => self.tab = Tab::Lighting,
             _ => {
                 if self.editor.is_none() {
                     let mut c = self.presets[4].command.clone();

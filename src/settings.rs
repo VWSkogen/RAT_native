@@ -38,21 +38,21 @@ impl Feature {
 pub enum Effect {
     Steady,
     Breathing,
+    Heartbeat,
     Rainbow,
     ColourCycle,
     ColourChase,
 }
 impl Effect {
-    pub const ALL: [Effect; 5] = [Effect::Steady, Effect::Breathing, Effect::Rainbow, Effect::ColourCycle, Effect::ColourChase];
     pub fn label(self) -> &'static str {
-        match self { Effect::Steady => "No effect", Effect::Breathing => "Breathing", Effect::Rainbow => "Rainbow", Effect::ColourCycle => "Colour cycle", Effect::ColourChase => "Colour chase" }
+        match self { Effect::Steady => "No effect", Effect::Breathing => "Breathing", Effect::Heartbeat => "Heartbeat", Effect::Rainbow => "Rainbow", Effect::ColourCycle => "Colour cycle", Effect::ColourChase => "Colour chase" }
     }
     fn xml_id(self) -> &'static str {
-        match self { Effect::Steady => "None", Effect::Breathing => "Breathing", Effect::Rainbow => "Rainbow", Effect::ColourCycle => "ColourCycle", Effect::ColourChase => "ColourChase" }
+        match self { Effect::Steady => "None", Effect::Breathing => "Breathing", Effect::Heartbeat => "Heartbeat", Effect::Rainbow => "Rainbow", Effect::ColourCycle => "ColourCycle", Effect::ColourChase => "ColourChase" }
     }
 }
 
-/// Lighting of the R.A.T. 6+ and 8+.
+/// Lighting of the R.A.T. 6, 6+ and 8+.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lighting {
     pub effect: Effect,
@@ -142,7 +142,7 @@ impl Settings {
         if let Some(n) = doc.descendants().find(|n| n.has_tag_name("LedEffect")) {
             let num = |k| n.attribute(k)?.parse::<u16>().ok();
             let l = &mut s.lighting;
-            if let Some(e) = Effect::ALL.into_iter().find(|e| n.attribute("EffectType") == Some(e.xml_id())) {
+            if let Some(e) = spec.effects.iter().copied().find(|e| n.attribute("EffectType") == Some(e.xml_id())) {
                 l.effect = e;
             }
             l.speed = num("Duration").unwrap_or(l.speed);
@@ -158,7 +158,7 @@ impl Settings {
         let spec = mouse.spec();
         let cap = |b| if b { "True" } else { "False" };
         let dpi = |d: &Dpi| format!("<Dpi Linked=\"{}\" X=\"{}\" Y=\"{}\" />", cap(d.linked), d.x, d.y);
-        let mut o = format!("<?xml version=\"1.0\" encoding=\"utf-16\"?>\r\n<{}>\r\n  <ProfileSettings Type=\"PMW3389\">\r\n", spec.xml_root);
+        let mut o = format!("<?xml version=\"1.0\" encoding=\"utf-16\"?>\r\n<{}>\r\n  <ProfileSettings Type=\"{}\">\r\n", spec.xml_root, spec.sensor);
         let _ = write!(o, "    <AngleSnap Value=\"{}\" />\r\n    <DpiValues>\r\n", cap(self.angle_snap));
         for d in &self.dpi {
             let _ = write!(o, "      {}\r\n", dpi(d));
@@ -171,7 +171,7 @@ impl Settings {
         }
         let mult: String = self.dpi_multiply.chars().filter(|c| !"<>&\"".contains(*c)).collect();
         let _ = write!(o, "    </FeatureMapping>\r\n    <PollRate Value=\"_{}\" />\r\n    <PrecisionAim>\r\n      {}\r\n    </PrecisionAim>\r\n    <DpiMultiply Value=\"{mult}\" />\r\n", self.poll_rate, dpi(&self.precision));
-        if spec.lighting {
+        if !spec.effects.is_empty() {
             let l = &self.lighting;
             o.push_str("    <LedColourZones>\r\n");
             for [r, g, b] in l.zones {

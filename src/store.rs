@@ -1,6 +1,6 @@
 //! Profiles on disk, the preset library and backups.
-use crate::model::{Action, Command, Mouse, Profile, Source, RAT8_DATA_LEN, RAT8_NAME_LEN, SLOT_LEN};
-use crate::pr0;
+use crate::model::{Action, Command, Mouse, Profile, Protocol, Source, RAT8_DATA_LEN, RAT8_NAME_LEN, SLOT_LEN};
+use crate::{pr0, rat6};
 use crate::settings::Settings;
 use std::fs;
 use std::io::{self, Write};
@@ -125,48 +125,66 @@ pub fn presets() -> Vec<Preset> {
     }).collect()
 }
 
-/// The contents of the four slots of one mouse. Macros are not part of it.
+/// The contents of the four slots of one mouse. Macros are only part of it for the R.A.T. 6.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Backup {
     pub mouse: Mouse,
     pub slots: Vec<Vec<u8>>,
+    /// R.A.T. 6: settings of the whole mouse. The others have those in every slot.
+    pub common: Vec<u8>,
 }
-impl Mouse {
-    /// Bytes per slot in a backup. For the 6+ and 8+ the name block follows the settings.
-    pub fn backup_len(self) -> usize {
-        match self { Mouse::Dws => SLOT_LEN, Mouse::Rat6 | Mouse::Rat8 => RAT8_DATA_LEN + RAT8_NAME_LEN }
+impl Backup {
+    /// True if there are four slots that fit the mouse.
+    pub fn is_complete(&self) -> bool {
+        let fits = |s: &Vec<u8>| match self.mouse.protocol() {
+            Protocol::Memory => s.len() == SLOT_LEN,
+            // The name block follows the settings.
+            Protocol::Block => s.len() == RAT8_DATA_LEN + RAT8_NAME_LEN,
+            Protocol::Commands => rat6::Slot::from_bytes(s).is_some(),
+        };
+        let common = if self.mouse.protocol() == Protocol::Commands { 3 } else { 0 };
+        self.slots.len() == 4 && self.slots.iter().all(fits) && self.common.len() == common
     }
 }
 
 pub fn backup_text(b: &Backup) -> String {
     let mut o = format!("# {} mouse memory backup, one line per profile slot\n", b.mouse.spec().name);
+    let hex = |b: &[u8]| b.iter().map(|b| format!("{b:02x}")).collect::<String>();
     for s in &b.slots {
-        o.extend(s.iter().map(|b| format!("{b:02x}")));
-        o.push('\n');
+        o += &format!("{}\n", hex(s));
+    }
+    if !b.common.is_empty() {
+        o += &format!("common {}\n", hex(&b.common));
     }
     o
 }
 pub fn parse_backup(text: &str) -> Result<Backup, String> {
     let bad = || "This is not a mouse backup file".to_string();
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
-    let fits = |m: &Mouse| lines.len() == 4 && lines.iter().all(|l| l.is_ascii() && l.len() == m.backup_len() * 2);
-    // The first line names the mouse. Without it the slot size has to do, but the 6+ and 8+ have the same.
-    let named = Mouse::ALL.into_iter().find(|m| text.lines().any(|l| l.starts_with(&format!("# {} mouse memory backup", m.spec().name))));
-    let mouse = match named {
-        Some(m) => Some(m).filter(fits).ok_or_else(bad)?,
-        None => {
-            let mut all = Mouse::ALL.into_iter().filter(fits);
-            let first = all.next().ok_or_else(bad)?;
-            if all.next().is_some() {
-                return Err("This backup does not say which mouse it is from: its first line is missing".into());
-            }
-            first
+    let hex = |l: &str| -> Result<Vec<u8>, String> {
+        if !l.is_ascii() || l.len() % 2 != 0 {
+            return Err(bad());
         }
-    };
-    let slots = lines.iter().map(|l| {
         (0..l.len()).step_by(2).map(|i| u8::from_str_radix(&l[i..i + 2], 16).map_err(|_| bad())).collect()
-    }).collect::<Result<_, _>>()?;
-    Ok(Backup { mouse, slots })
+    };
+    let (mut slots, mut common) = (vec![], vec![]);
+    for l in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        match l.strip_prefix("common ") {
+            Some(c) => common = hex(c)?,
+            None => slots.push(hex(l)?),
+        }
+    }
+    let backup = |mouse| Backup { mouse, slots: slots.clone(), common: common.clone() };
+    // The first line names the mouse. Without it the contents have to do, but the 6+ and 8+ look the same.
+    let named = Mouse::ALL.into_iter().find(|m| text.lines().any(|l| l.starts_with(&format!("# {} mouse memory backup", m.spec().name))));
+    if let Some(m) = named {
+        return Some(backup(m)).filter(Backup::is_complete).ok_or_else(bad);
+    }
+    let mut all = Mouse::ALL.into_iter().map(backup).filter(Backup::is_complete);
+    let first = all.next().ok_or_else(bad)?;
+    if all.next().is_some() {
+        return Err("This backup does not say which mouse it is from: its first line is missing".into());
+    }
+    Ok(first)
 }
 pub fn save_backup(path: &Path, b: &Backup) -> Result<(), String> {
     write_file(path, backup_text(b).as_bytes()).map_err(|e| format!("{}: {e}", path.display()))

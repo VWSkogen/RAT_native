@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Mad Catz R.A.T.
-Comment=Configure a Mad Catz R.A.T. DWS, 6+ or 8+ mouse
+Comment=Configure a Mad Catz R.A.T. DWS, 6, 6+ or 8+ mouse
 Exec=ratNative
 Icon=input-mouse
 Terminal=false

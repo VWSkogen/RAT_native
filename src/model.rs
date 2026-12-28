@@ -22,7 +22,16 @@ pub struct Spec {
     pub reports: &'static [u8],
     /// The mouse talks through a dongle and can be asleep.
     pub wireless: bool,
-    pub lighting: bool,
+    /// Lighting effects of the mouse. None at all means it has no lighting that can be set.
+    pub effects: &'static [Effect],
+    /// Brightness of the DPI and profile lights can be set.
+    pub indicators: bool,
+    /// The sensor's angle can be set.
+    pub angle: bool,
+    /// The mouse can measure the surface it is on.
+    pub calibration: bool,
+    /// Choices for the lift height, and their names.
+    pub lift: &'static [(u8, &'static str)],
     pub buttons: &'static [Button],
     pub dpi_min: u16,
     pub dpi_max: u16,
@@ -32,14 +41,28 @@ pub struct Spec {
     /// Longest profile name, in UTF-16 units.
     pub max_name: usize,
     /// Mouse and dongle firmware shipped with the Windows software.
-    pub firmware: (u8, Option<u8>),
+    pub firmware: (u16, Option<u8>),
     pub default_profile: &'static str,
     /// The mouse's id in .pr0 files, and the outer tag of its .xml files.
     pub member: &'static str,
     pub xml_root: &'static str,
+    /// Sensor named in the .xml files.
+    pub sensor: &'static str,
     /// Buttons that each feature normally sits on.
     home: [Option<u8>; 4],
-    layout: Layout,
+    pub protocol: Protocol,
+    /// For the mice that keep a slot's settings in one block of memory.
+    layout: Option<Layout>,
+}
+/// How a mouse is talked to, and how it stores a profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protocol {
+    /// R.A.T. DWS: any part of a slot's memory can be read and written. See `device`.
+    Memory,
+    /// R.A.T. 6+ and 8+: a slot's memory is moved as a whole. See `rat8`.
+    Block,
+    /// R.A.T. 6: there is no memory to see, only commands that read or set one thing each. See `rat6`.
+    Commands,
 }
 /// Where things are in a slot's settings.
 struct Layout {
@@ -62,12 +85,13 @@ struct Layout {
 pub enum Mouse {
     Dws,
     Rat6,
+    Rat6Plus,
     Rat8,
 }
 impl Mouse {
-    pub const ALL: [Mouse; 3] = [Mouse::Dws, Mouse::Rat6, Mouse::Rat8];
+    pub const ALL: [Mouse; 4] = [Mouse::Dws, Mouse::Rat6, Mouse::Rat6Plus, Mouse::Rat8];
     pub fn spec(self) -> &'static Spec {
-        match self { Mouse::Dws => &DWS, Mouse::Rat6 => &RAT6, Mouse::Rat8 => &RAT8 }
+        match self { Mouse::Dws => &DWS, Mouse::Rat6 => &RAT6, Mouse::Rat6Plus => &RAT6PLUS, Mouse::Rat8 => &RAT8 }
     }
     pub fn buttons(self) -> &'static [Button] {
         self.spec().buttons
@@ -76,11 +100,24 @@ impl Mouse {
     pub fn home(self, f: Feature) -> Option<usize> {
         self.spec().home[f as usize].map(Into::into)
     }
+    pub fn protocol(self) -> Protocol {
+        self.spec().protocol
+    }
+    fn layout(self) -> &'static Layout {
+        self.spec().layout.as_ref().expect("a mouse that keeps its settings in one block")
+    }
     pub fn lift_offset(self) -> usize {
-        self.spec().layout.lift
+        self.layout().lift
     }
     pub fn angle_offset(self) -> usize {
-        self.spec().layout.angle
+        self.layout().angle
+    }
+    pub fn lift_name(self, value: u8) -> String {
+        self.spec().lift.iter().find(|l| l.0 == value).map_or(value.to_string(), |l| l.1.into())
+    }
+    pub fn firmware_name(self, version: u16) -> String {
+        // The R.A.T. 6 counts in hexadecimal: 0x0117 is version 1.17.
+        if self == Mouse::Rat6 { format!("{:x}.{:02x}", version >> 8, version & 0xFF) } else { version.to_string() }
     }
     fn dpi_code(self, v: u16) -> [u8; 2] {
         let s = self.spec();
@@ -94,11 +131,11 @@ impl Mouse {
     }
     /// The four (x, y) DPI levels in a slot's settings.
     pub fn read_dpi(self, data: &[u8]) -> [(u32, u32); 4] {
-        let s = self.spec();
+        let (s, l) = (self.spec(), self.layout());
         std::array::from_fn(|i| {
-            let n = s.layout.dpi_len;
+            let n = l.dpi_len;
             let v = |axis: usize| {
-                let code = data[s.layout.dpi + (i * 2 + axis) * n..][..n].iter().rev().fold(0, |v, b| v << 8 | *b as u32);
+                let code = data[l.dpi + (i * 2 + axis) * n..][..n].iter().rev().fold(0, |v, b| v << 8 | *b as u32);
                 (code + (self == Mouse::Dws) as u32) * s.dpi_step as u32
             };
             (v(1), v(0))
@@ -113,7 +150,11 @@ static DWS: Spec = Spec {
     pids: [0x0C09, 0xBC09],
     reports: &[0x0C],
     wireless: true,
-    lighting: false,
+    effects: &[],
+    indicators: false,
+    angle: true,
+    calibration: true,
+    lift: &LIFT,
     buttons: &DWS_BUTTONS,
     dpi_min: 100,
     dpi_max: 16000,
@@ -125,8 +166,10 @@ static DWS: Spec = Spec {
     default_profile: include_str!("../data/default.pr0"),
     member: "E2ACEB80-605C-4B2C-88BB-09C7B3B08C0B",
     xml_root: "RATDWS",
+    sensor: "PMW3389",
+    protocol: Protocol::Memory,
     home: [Some(6), None, None, Some(5)],
-    layout: Layout { poll: 114, snap: 2, snap_on: 1, lift: 1, angle: 0, dpi: 4, dpi_len: 2, buttons: 28, button_len: 6, macro_name: 21, macro_flag: 1 },
+    layout: Some(Layout { poll: 114, snap: 2, snap_on: 1, lift: 1, angle: 0, dpi: 4, dpi_len: 2, buttons: 28, button_len: 6, macro_name: 21, macro_flag: 1 }),
 };
 const RAT8: Spec = Spec {
     name: "R.A.T. 8+",
@@ -135,7 +178,11 @@ const RAT8: Spec = Spec {
     pids: [0x0C05, 0x0399],
     reports: &[4, 5, 6, 0x0C],
     wireless: false,
-    lighting: true,
+    effects: &[Effect::Steady, Effect::Breathing, Effect::Rainbow, Effect::ColourCycle, Effect::ColourChase],
+    indicators: false,
+    angle: true,
+    calibration: true,
+    lift: &LIFT,
     buttons: &RAT8_BUTTONS,
     dpi_min: 50,
     dpi_max: 16000,
@@ -148,25 +195,58 @@ const RAT8: Spec = Spec {
     default_profile: include_str!("../data/default-rat8.pr0"),
     member: "E2ACEB80-605C-4B2C-88BB-09C7B3B08C09",
     xml_root: "RAT8P",
+    sensor: "PMW3389",
+    protocol: Protocol::Block,
     home: [None, Some(5), Some(6), Some(4)],
-    layout: Layout { poll: 0, snap: 2, snap_on: 0x80, lift: 3, angle: 7, dpi: 18, dpi_len: 2, buttons: 80, button_len: 5, macro_name: 25, macro_flag: 3 },
+    layout: Some(RAT8_LAYOUT),
 };
-static RAT6: Spec = Spec {
+const RAT8_LAYOUT: Layout = Layout { poll: 0, snap: 2, snap_on: 0x80, lift: 3, angle: 7, dpi: 18, dpi_len: 2, buttons: 80, button_len: 5, macro_name: 25, macro_flag: 3 };
+static RAT6PLUS: Spec = Spec {
     name: "R.A.T. 6+",
     id: "6+",
     pids: [0x0C04, 0x0398],
-    buttons: &RAT6_BUTTONS,
+    buttons: &RAT6PLUS_BUTTONS,
     dpi_min: 100,
     dpi_max: 12000,
     dpi_step: 100,
     precision_max: 12000,
     firmware: (6, None),
-    default_profile: include_str!("../data/default-rat6.pr0"),
+    default_profile: include_str!("../data/default-rat6plus.pr0"),
     member: "A7F481F2-74A0-4411-8820-E5606B8E2CD1",
     xml_root: "RAT6P",
-    layout: Layout { dpi_len: 1, ..RAT8.layout },
+    layout: Some(Layout { dpi_len: 1, ..RAT8_LAYOUT }),
     ..RAT8
 };
+static RAT6: Spec = Spec {
+    name: "R.A.T. 6",
+    id: "6",
+    vid: 0x0738,
+    pids: [0x1732, 0x1732],
+    reports: &[1, 0x0D, 0x0F, 0x12, 0x16, 0x17, 0x19, 0x1B, 0xEF, 0xFE],
+    wireless: false,
+    effects: &[Effect::Steady, Effect::Breathing, Effect::Heartbeat, Effect::Rainbow, Effect::ColourCycle, Effect::ColourChase],
+    indicators: true,
+    angle: false,
+    calibration: false,
+    // In steps of 0.3 mm.
+    lift: &[(1, "0.3 mm"), (2, "0.6 mm"), (3, "0.9 mm"), (4, "1.2 mm"), (5, "1.5 mm"), (6, "1.8 mm"), (7, "2.1 mm"), (8, "2.4 mm"), (9, "2.7 mm"), (10, "3.0 mm")],
+    buttons: &RAT6_BUTTONS,
+    dpi_min: 50,
+    dpi_max: 8200,
+    dpi_step: 50,
+    precision_max: 8200,
+    poll_rates: &[125, 250, 500, 1000],
+    max_name: 29,
+    firmware: (0x0117, None),
+    default_profile: include_str!("../data/default-rat6.pr0"),
+    member: "7C1B1FD1-0C66-49D6-9E62-253B5F84EDCD",
+    xml_root: "RAT6",
+    sensor: "ADNS9800",
+    home: [None, Some(5), Some(6), Some(4)],
+    protocol: Protocol::Commands,
+    layout: None,
+};
+const LIFT: [(u8, &str); 4] = [(0, "Dynamic"), (1, "Calibrated"), (2, "2 mm"), (3, "3 mm")];
 /// R.A.T. 6+ and 8+: settings per slot, and the size of the name block stored beside them.
 pub const RAT8_DATA_LEN: usize = 733;
 pub const RAT8_NAME_LEN: usize = 47;
@@ -208,7 +288,7 @@ static DWS_BUTTONS: [Button; 14] = [
 // cancels out for the user but leaves the two .xml numbers swapped.
 static RAT8_BUTTONS: [Button; 11] = rat8_buttons(11, 12);
 // The 6+ has the scroll directions the other way round in its button table.
-static RAT6_BUTTONS: [Button; 11] = rat8_buttons(12, 11);
+static RAT6PLUS_BUTTONS: [Button; 11] = rat8_buttons(12, 11);
 const fn rat8_buttons(scroll_up: u8, scroll_down: u8) -> [Button; 11] {[
     b("Right button", 0x90002, None, [1, 2, 0, 0, 0, 0], 1, 0),
     b("Scroll click", 0x90003, None, [1, 4, 0, 0, 0, 0], 2, 1),
@@ -222,6 +302,24 @@ const fn rat8_buttons(scroll_up: u8, scroll_down: u8) -> [Button; 11] {[
     b("Scroll up", 0x10038, Some(true), [0, 0, 0, 0, 0, 0], scroll_up, 9),
     b("Scroll down", 0x10038, Some(false), [0, 1, 0, 0, 0, 0], scroll_down, 10),
 ]}
+
+/// The R.A.T. 6 has the 6+'s buttons, numbered from 0 without gaps, in the same order as in the .xml files.
+static RAT6_BUTTONS: [Button; 11] = {
+    const NONE: [u8; 6] = [0; 6];
+    [
+        b("Right button", 0x90002, None, NONE, 0, 0),
+        b("Scroll click", 0x90003, None, NONE, 1, 1),
+        b("Back", 0x90004, None, NONE, 2, 2),
+        b("Forward", 0x90005, None, NONE, 3, 3),
+        b("Precision aim", 0x90006, None, NONE, 4, 4),
+        b("DPI up", 0x90007, None, NONE, 5, 5),
+        b("DPI down", 0x90008, None, NONE, 6, 6),
+        b("Thumb wheel left", 0x90009, None, NONE, 7, 7),
+        b("Thumb wheel right", 0x9000A, None, NONE, 8, 8),
+        b("Scroll up", 0x10038, Some(true), NONE, 9, 9),
+        b("Scroll down", 0x10038, Some(false), NONE, 10, 10),
+    ]
+};
 
 #[rustfmt::skip]
 pub const FACTORY_DATA: [u8; DATA_LEN] = [
@@ -305,6 +403,7 @@ impl Command {
     /// Simple key combinations and media keys live in the button table; the rest needs macro memory.
     /// `None` means the command has no press actions and the original ignores it.
     /// The R.A.T. 6+ and 8+ have no button code for media keys, so there they are macros.
+    /// The R.A.T. 6 stores every kind in the same way; there this is only for display.
     pub fn kind(&self, mouse: Mouse) -> Option<Kind> {
         let d = self.distinct();
         if d.is_empty() {
@@ -315,7 +414,7 @@ impl Command {
             let keys = d.iter().filter(|a| is_plain_key(a)).count();
             let timed = self.press.iter().any(|a| a.time != 0);
             if mods > 4 || keys > 3 || timed || (mods + keys) * 2 < self.press.len() { Kind::Macro } else { Kind::Keys }
-        } else if mouse == Mouse::Dws && d.iter().all(|a| a.source == Source::Consumer) {
+        } else if mouse.protocol() != Protocol::Block && d.iter().all(|a| a.source == Source::Consumer) {
             Kind::Media
         } else {
             Kind::Macro
@@ -342,7 +441,7 @@ impl Command {
 
     pub fn encode_macro(&self, mouse: Mouse) -> Vec<u8> {
         let mut out = vec![];
-        let l = &mouse.spec().layout;
+        let l = mouse.layout();
         let enter = if self.playback { 7 } else { 5 };
         let name: Vec<u8> = utf16_prefix(&self.name, l.macro_name).iter().flat_map(|u| u.to_le_bytes()).collect();
         for (code, actions) in [(enter, &self.press), (7, &self.repeat), (1, &self.release)] {
@@ -421,9 +520,9 @@ impl Profile {
             .collect()
     }
 
-    /// Updates `data` (the slot's current settings) with this profile.
+    /// Updates `data` (the slot's current settings) with this profile. Not for the R.A.T. 6, which has no such block.
     pub fn encode_data(&self, data: &mut [u8]) {
-        let (s, l, buttons) = (&self.settings, &self.mouse.spec().layout, self.mouse.buttons());
+        let (s, l, buttons) = (&self.settings, self.mouse.layout(), self.mouse.buttons());
         let rate = match s.poll_rate { 125 => 8, 250 => 4, 500 => 2, 1000 => 1, _ => 0 };
         data[l.poll] = if self.mouse == Mouse::Dws { 0x80 } else { data[l.poll] & 0xF0 } | rate;
         data[l.snap] = if s.angle_snap { l.snap_on } else { 0 };
@@ -447,7 +546,7 @@ impl Profile {
                         match self.mouse {
                             Mouse::Dws => data[at(i) + 1..][..4].copy_from_slice(&d),
                             // One byte per axis, which is why precision aim stops at 8200 on the 8+.
-                            Mouse::Rat6 | Mouse::Rat8 => data[at(i) + 1..][..2].copy_from_slice(&[d[0], d[2]]),
+                            _ => data[at(i) + 1..][..2].copy_from_slice(&[d[0], d[2]]),
                         }
                     }
                 }
@@ -464,7 +563,7 @@ impl Profile {
                 c.write_button(kind, &mut data[at(i)..][..l.button_len]);
             }
         }
-        if self.mouse.spec().lighting {
+        if !self.mouse.spec().effects.is_empty() {
             self.encode_lighting(&mut data[LED_BASE..]);
         }
     }
@@ -480,6 +579,7 @@ impl Profile {
         for (block, zone) in [1, 2, 0].into_iter().enumerate() {
             let z = &mut data[block * LED_ZONE_LEN..][..LED_ZONE_LEN];
             match l.effect {
+                Effect::Heartbeat => {} // not offered by these mice
                 Effect::Steady => {
                     z[0] = 1;
                     z[1..5].copy_from_slice(&light(zone));
@@ -513,13 +613,13 @@ impl Profile {
 
     /// True if applying this would leave the left button without its normal click.
     pub fn loses_left_click(&self) -> bool {
-        // The 6+ and 8+ do not let their left button be changed.
+        // The others do not let their left button be changed.
         if self.mouse != Mouse::Dws {
             return false;
         }
         let mut d = FACTORY_DATA;
         self.encode_data(&mut d);
-        d[DWS.layout.buttons..][..2] != [1, 1]
+        d[Mouse::Dws.layout().buttons..][..2] != [1, 1]
     }
 
     /// Assigns a feature to a button (or nowhere). One button holds one thing.
@@ -555,7 +655,7 @@ impl Profile {
 }
 
 /// At most `max` UTF-16 units, never splitting a surrogate pair.
-fn utf16_prefix(s: &str, max: usize) -> Vec<u16> {
+pub(crate) fn utf16_prefix(s: &str, max: usize) -> Vec<u16> {
     let mut out = vec![];
     for c in s.chars() {
         if out.len() + c.len_utf16() > max {

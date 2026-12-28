@@ -1,8 +1,9 @@
 //! Operations on a mouse, and the protocol of the R.A.T. DWS: 9-byte feature reports, id 0x0C.
-//! A reply is ready when its first byte is 0xB0 (0xB1 means busy). See `rat8` for the R.A.T. 6+ and 8+.
+//! A reply is ready when its first byte is 0xB0 (0xB1 means busy). See `rat8` for the R.A.T. 6+ and 8+,
+//! and `rat6` for the R.A.T. 6.
 use crate::hid::Transport;
-use crate::model::{self, Mouse, Profile, DATA_LEN, NAME_OFFSET, SLOT_LEN};
-use crate::rat8;
+use crate::model::{self, Mouse, Profile, Protocol, DATA_LEN, NAME_OFFSET, SLOT_LEN};
+use crate::{rat6, rat8};
 use crate::store::Backup;
 use std::fmt;
 
@@ -12,6 +13,8 @@ pub enum Error {
     NoReply(&'static str),
     Io(String),
     Verify(usize),
+    /// The same, for a mouse without visible memory: what was not stored as sent.
+    Differs(&'static str),
     Invalid(String),
 }
 
@@ -21,6 +24,7 @@ impl fmt::Display for Error {
             Error::NoReply(op) => write!(f, "The mouse did not answer ({op}). Check that it is plugged in, or switched on and near its dongle."),
             Error::Io(e) => write!(f, "Could not talk to the mouse: {e}"),
             Error::Verify(at) => write!(f, "Read-back check failed at byte {at}. Try again, with a wireless mouse close to its dongle."),
+            Error::Differs(what) => write!(f, "Read-back check failed: the mouse did not store the {what} as sent. Try again."),
             Error::Invalid(e) => f.write_str(e),
         }
     }
@@ -47,7 +51,8 @@ pub struct SlotInfo {
     pub name: String,
     pub dpi: [(u32, u32); 4],
     pub lift: u8,
-    pub angle: i8,
+    /// If the mouse has such a setting.
+    pub angle: Option<i8>,
 }
 
 pub fn check_slot(slot: u8) -> Result<()> {
@@ -93,20 +98,23 @@ impl<T: Transport> Device<T> {
 
     /// Firmware of the wireless dongle, if the mouse has one.
     pub fn dongle_firmware(&mut self) -> Result<Option<u8>> {
-        match self.mouse {
-            Mouse::Dws => Ok(Some(self.command("dongle firmware", &[0xC4, 8], |_| true)?[3])),
-            Mouse::Rat6 | Mouse::Rat8 => Ok(None),
+        if !self.mouse.spec().wireless {
+            return Ok(None);
         }
+        Ok(Some(self.command("dongle firmware", &[0xC4, 8], |_| true)?[3]))
     }
-    pub fn mouse_firmware(&mut self) -> Result<u8> {
-        match self.mouse {
-            Mouse::Dws => Ok(self.command("mouse firmware", &[0xC4, 8, 2], |_| true)?[3]),
-            Mouse::Rat6 | Mouse::Rat8 => rat8::firmware(&mut self.io),
+    pub fn mouse_firmware(&mut self) -> Result<u16> {
+        match self.mouse.protocol() {
+            Protocol::Memory => Ok(self.command("mouse firmware", &[0xC4, 8, 2], |_| true)?[3].into()),
+            Protocol::Block => rat8::firmware(&mut self.io).map(Into::into),
+            Protocol::Commands => rat6::firmware(&mut self.io),
         }
     }
     pub fn selected_slot(&mut self) -> Result<u8> {
-        if self.mouse != Mouse::Dws {
-            return rat8::selected_slot(&mut self.io);
+        match self.mouse.protocol() {
+            Protocol::Memory => {}
+            Protocol::Block => return rat8::selected_slot(&mut self.io),
+            Protocol::Commands => return rat6::selected_slot(&mut self.io),
         }
         let r = self.command("active profile", &[0xDD, 0x10], |r| r[1] == READ_OK && r[2] == 0x10)?;
         let slot = (r[4] & 0x0F) + 1;
@@ -114,45 +122,80 @@ impl<T: Transport> Device<T> {
     }
     pub fn select_slot(&mut self, slot: u8) -> Result<()> {
         check_slot(slot)?;
-        match self.mouse {
-            Mouse::Dws => self.command("select profile", &[0xDE, 0x10, 0, 64 + slot - 1], |_| true).map(drop),
-            Mouse::Rat6 | Mouse::Rat8 => rat8::select_slot(&mut self.io, slot),
+        match self.mouse.protocol() {
+            Protocol::Memory => self.command("select profile", &[0xDE, 0x10, 0, 64 + slot - 1], |_| true).map(drop),
+            Protocol::Block => rat8::select_slot(&mut self.io, slot),
+            Protocol::Commands => rat6::select_slot(&mut self.io, slot),
         }
     }
     /// Makes a slot active, as when the user picks it.
     pub fn activate(&mut self, slot: u8) -> Result<()> {
         self.select_slot(slot)?;
-        if self.mouse == Mouse::Dws { self.reload() } else { Ok(()) }
+        if self.mouse.protocol() == Protocol::Memory { self.reload() } else { Ok(()) }
     }
     /// Prepares the DWS for configuration. The others need nothing.
     pub fn enter_ap_mode(&mut self) -> Result<()> {
-        match self.mouse {
-            Mouse::Dws => self.command("enter configuration mode", &[0xC4, 6, 2], |_| true).map(drop),
-            Mouse::Rat6 | Mouse::Rat8 => Ok(()),
+        match self.mouse.protocol() {
+            Protocol::Memory => self.command("enter configuration mode", &[0xC4, 6, 2], |_| true).map(drop),
+            Protocol::Block | Protocol::Commands => Ok(()),
         }
     }
     pub fn reload(&mut self) -> Result<()> {
-        if self.mouse != Mouse::Dws {
-            return rat8::reload(&mut self.io);
+        match self.mouse.protocol() {
+            Protocol::Memory => {}
+            Protocol::Block => return rat8::reload(&mut self.io),
+            Protocol::Commands => return Ok(()),
         }
         self.command("reload", &[0xC4, 0], |_| true)?;
         self.enter_ap_mode()
     }
     pub fn start_calibration(&mut self) -> Result<()> {
-        match self.mouse {
-            Mouse::Dws => self.command("calibrate", &[0xC4, 6, 7], |_| true).map(drop),
-            Mouse::Rat6 | Mouse::Rat8 => rat8::start_calibration(&mut self.io),
+        match self.mouse.protocol() {
+            Protocol::Memory => self.command("calibrate", &[0xC4, 6, 7], |_| true).map(drop),
+            Protocol::Block => rat8::start_calibration(&mut self.io),
+            Protocol::Commands => Err(self.lacks("calibration")),
         }
+    }
+
+    fn lacks(&self, what: &str) -> Error {
+        Error::Invalid(format!("The {} has no {what}", self.mouse.spec().name))
     }
 
     pub fn slot_info(&mut self, slot: u8) -> Result<SlotInfo> {
         check_slot(slot)?;
         let m = self.mouse;
-        let d = match m {
-            Mouse::Dws => self.read(slot, 0, 20)?,
-            Mouse::Rat6 | Mouse::Rat8 => rat8::read_data(&mut self.io, slot)?,
+        let d = match m.protocol() {
+            Protocol::Memory => self.read(slot, 0, 20)?,
+            Protocol::Block => rat8::read_data(&mut self.io, slot)?,
+            Protocol::Commands => {
+                let (name, dpi) = rat6::summary(&mut self.io, slot)?;
+                return Ok(SlotInfo { name, dpi, lift: rat6::read_common(&mut self.io)?[0], angle: None });
+            }
         };
-        Ok(SlotInfo { name: self.profile_name(slot)?, dpi: m.read_dpi(&d), lift: d[m.lift_offset()], angle: d[m.angle_offset()] as i8 })
+        Ok(SlotInfo { name: self.profile_name(slot)?, dpi: m.read_dpi(&d), lift: d[m.lift_offset()], angle: Some(d[m.angle_offset()] as i8) })
+    }
+
+    /// True if overwriting the slot loses something that a backup cannot bring back: which buttons
+    /// have DPI and precision aim, on a R.A.T. 6 that was set up with another program.
+    pub fn has_hidden_buttons(&mut self, slot: u8) -> Result<bool> {
+        check_slot(slot)?;
+        if self.mouse.protocol() == Protocol::Commands { rat6::has_hidden_buttons(&mut self.io, slot) } else { Ok(false) }
+    }
+
+    /// Brightness of the DPI and the profile lights, if the mouse has that setting.
+    pub fn indicators(&mut self) -> Result<Option<[u8; 2]>> {
+        if !self.mouse.spec().indicators {
+            return Ok(None);
+        }
+        let [_, dpi, profile] = rat6::read_common(&mut self.io)?;
+        Ok(Some([dpi, profile]))
+    }
+    pub fn set_indicators(&mut self, [dpi, profile]: [u8; 2]) -> Result<()> {
+        if !self.mouse.spec().indicators {
+            return Err(self.lacks("setting for the brightness of its DPI and profile lights"));
+        }
+        let [lift, ..] = rat6::read_common(&mut self.io)?;
+        rat6::write_common(&mut self.io, [lift, dpi, profile])
     }
 
     // Reading and writing any part of a slot: DWS only.
@@ -214,8 +257,9 @@ impl<T: Transport> Device<T> {
         Err(Error::Verify(bad))
     }
 
-    pub fn write_macro(&mut self, index: u8, data: &[u8]) -> Result<()> {
-        if self.mouse != Mouse::Dws {
+    /// Not for the R.A.T. 6, where macros are part of the slot.
+    fn write_macro(&mut self, index: u8, data: &[u8]) -> Result<()> {
+        if self.mouse.protocol() == Protocol::Block {
             return rat8::write_macro(&mut self.io, index, data);
         }
         self.command("select macro", &[0xC4, 0x0B, index, 1], |_| true)?;
@@ -234,8 +278,10 @@ impl<T: Transport> Device<T> {
 
     pub fn profile_name(&mut self, slot: u8) -> Result<String> {
         check_slot(slot)?;
-        if self.mouse != Mouse::Dws {
-            return Ok(rat8::decode_name(&rat8::read_name(&mut self.io, slot)?));
+        match self.mouse.protocol() {
+            Protocol::Memory => {}
+            Protocol::Block => return Ok(rat8::decode_name(&rat8::read_name(&mut self.io, slot)?)),
+            Protocol::Commands => return rat6::name(&mut self.io, slot),
         }
         let len = self.read(slot, NAME_OFFSET, 1)?[0] as usize;
         if len == 0 || len == 0xFF {
@@ -245,12 +291,11 @@ impl<T: Transport> Device<T> {
         let bytes = self.read(slot, NAME_OFFSET + 1, len.min(58).div_ceil(4) * 4)?;
         Ok(model::decode_name(&bytes[..len.min(58)]))
     }
-    pub fn set_profile_name(&mut self, slot: u8, name: &str) -> Result<()> {
-        check_slot(slot)?;
-        match self.mouse {
-            Mouse::Dws => self.write_verified(slot, NAME_OFFSET, &model::encode_name(name, Mouse::Dws)),
-            Mouse::Rat6 | Mouse::Rat8 => rat8::write_name(&mut self.io, slot, &rat8::encode_name(name)),
+    fn set_profile_name(&mut self, slot: u8, name: &str) -> Result<()> {
+        if self.mouse.protocol() == Protocol::Block {
+            return rat8::write_name(&mut self.io, slot, &rat8::encode_name(name));
         }
+        self.write_verified(slot, NAME_OFFSET, &model::encode_name(name, self.mouse))
     }
 
     /// Sends a whole profile to a slot and makes it active.
@@ -259,15 +304,19 @@ impl<T: Transport> Device<T> {
         if profile.mouse != self.mouse {
             return Err(Error::Invalid(format!("This profile is for a {}, not a {}", profile.mouse.spec().name, self.mouse.spec().name)));
         }
+        if self.mouse.protocol() == Protocol::Commands {
+            let s = rat6::Slot::from_profile(profile)?;
+            progress("Writing profile");
+            rat6::write_slot(&mut self.io, slot, &s)?;
+            return self.select_slot(slot);
+        }
+        let block = self.mouse.protocol() == Protocol::Block;
         let macros = profile.encode_macros(slot);
-        if self.mouse != Mouse::Dws && macros.iter().any(|m| m.1.len() > RAT8_MAX_MACRO) {
+        if block && macros.iter().any(|m| m.1.len() > RAT8_MAX_MACRO) {
             return Err(Error::Invalid(format!("A macro in this profile is too long for the {}", self.mouse.spec().name)));
         }
         progress("Reading current settings");
-        let mut data = match self.mouse {
-            Mouse::Dws => self.read(slot, 0, DATA_LEN)?,
-            Mouse::Rat6 | Mouse::Rat8 => rat8::read_data(&mut self.io, slot)?,
-        };
+        let mut data = if block { rat8::read_data(&mut self.io, slot)? } else { self.read(slot, 0, DATA_LEN)? };
         profile.encode_data(&mut data);
         progress("Writing profile name");
         self.set_profile_name(slot, &profile.name)?;
@@ -276,7 +325,7 @@ impl<T: Transport> Device<T> {
             self.write_macro(*index, bytes)?;
         }
         progress("Writing settings");
-        if self.mouse != Mouse::Dws {
+        if block {
             rat8::write_data(&mut self.io, slot, &data)?;
             // Compare before the mouse starts using the slot, but let it do so either way.
             let check = self.verify_rat8(slot, &data);
@@ -297,8 +346,10 @@ impl<T: Transport> Device<T> {
 
     pub fn clear(&mut self, slot: u8) -> Result<()> {
         check_slot(slot)?;
-        if self.mouse != Mouse::Dws {
-            return rat8::clear(&mut self.io, slot);
+        match self.mouse.protocol() {
+            Protocol::Memory => {}
+            Protocol::Block => return rat8::clear(&mut self.io, slot),
+            Protocol::Commands => return rat6::write_slot(&mut self.io, slot, &rat6::Slot::factory(slot)),
         }
         let mut data = model::FACTORY_DATA.to_vec();
         // The original also zeroes the DPI level count and bytes 20-27 and 113, although the
@@ -316,14 +367,17 @@ impl<T: Transport> Device<T> {
             progress(&format!("Resetting profile {slot} of 4"));
             self.clear(slot)?;
         }
+        if self.mouse.protocol() == Protocol::Commands {
+            return rat6::reset_common(&mut self.io);
+        }
         self.io.sleep(150);
         self.reload()
     }
 
-    /// Lift height and angle are common settings: the original stores them in every slot.
+    /// Lift height and angle are common settings: the original stores them in every slot. Not for the R.A.T. 6.
     fn write_common(&mut self, offset: usize, value: u8) -> Result<()> {
         for slot in 1..=4 {
-            if self.mouse == Mouse::Dws {
+            if self.mouse.protocol() == Protocol::Memory {
                 self.write_verified(slot, offset, &[value])?;
                 continue;
             }
@@ -337,12 +391,20 @@ impl<T: Transport> Device<T> {
         self.reload()
     }
     pub fn set_lift_height(&mut self, v: u8) -> Result<()> {
-        if v > 3 {
-            return Err(Error::Invalid("Lift height must be 0 to 3".into()));
+        let choices = self.mouse.spec().lift;
+        if !choices.iter().any(|l| l.0 == v) {
+            return Err(Error::Invalid(format!("Lift height must be {} to {}", choices[0].0, choices[choices.len() - 1].0)));
+        }
+        if self.mouse.protocol() == Protocol::Commands {
+            let [_, dpi, profile] = rat6::read_common(&mut self.io)?;
+            return rat6::write_common(&mut self.io, [v, dpi, profile]);
         }
         self.write_common(self.mouse.lift_offset(), v)
     }
     pub fn set_angle(&mut self, degrees: i8) -> Result<()> {
+        if !self.mouse.spec().angle {
+            return Err(self.lacks("sensor angle setting"));
+        }
         if !(-30..=30).contains(&degrees) {
             return Err(Error::Invalid("Angle must be between -30 and 30".into()));
         }
@@ -353,28 +415,36 @@ impl<T: Transport> Device<T> {
         let slots = (1..=4)
             .map(|s| {
                 progress(&format!("Reading profile {s} of 4"));
-                if self.mouse == Mouse::Dws {
-                    return self.read(s, 0, SLOT_LEN);
+                match self.mouse.protocol() {
+                    Protocol::Memory => return self.read(s, 0, SLOT_LEN),
+                    Protocol::Block => {}
+                    Protocol::Commands => return Ok(rat6::read_slot(&mut self.io, s)?.to_bytes()),
                 }
                 let mut d = rat8::read_data(&mut self.io, s)?;
                 d.extend(rat8::read_name(&mut self.io, s)?);
                 Ok(d)
             })
             .collect::<Result<_>>()?;
-        Ok(Backup { mouse: self.mouse, slots })
+        let common = if self.mouse.protocol() == Protocol::Commands { rat6::read_common(&mut self.io)?.to_vec() } else { vec![] };
+        Ok(Backup { mouse: self.mouse, slots, common })
     }
     /// Restores the areas this program can change, from a backup.
     pub fn restore(&mut self, b: &Backup, mut progress: impl FnMut(&str)) -> Result<()> {
         if b.mouse != self.mouse {
             return Err(Error::Invalid(format!("This backup is from a {}, not a {}", b.mouse.spec().name, self.mouse.spec().name)));
         }
-        if b.slots.len() != 4 || b.slots.iter().any(|s| s.len() != self.mouse.backup_len()) {
+        if !b.is_complete() {
             return Err(Error::Invalid("Not a complete four-profile backup".into()));
         }
         for (i, s) in b.slots.iter().enumerate() {
             let slot = i as u8 + 1;
             progress(&format!("Restoring profile {slot} of 4"));
-            if self.mouse != Mouse::Dws {
+            if self.mouse.protocol() == Protocol::Commands {
+                let s = rat6::Slot::from_bytes(s).ok_or(Error::Invalid("The backup is damaged".into()))?;
+                rat6::write_slot(&mut self.io, slot, &s)?;
+                continue;
+            }
+            if self.mouse.protocol() == Protocol::Block {
                 let (data, name) = s.split_at(model::RAT8_DATA_LEN);
                 rat8::write_name(&mut self.io, slot, name)?;
                 rat8::write_data(&mut self.io, slot, data)?;
@@ -384,6 +454,9 @@ impl<T: Transport> Device<T> {
             self.write(slot, model::PRECISION_COPY, &s[model::PRECISION_COPY..model::PRECISION_COPY + 4])?;
             self.write_verified(slot, 0, &s[..DATA_LEN])?;
             self.write_verified(slot, NAME_OFFSET, &s[NAME_OFFSET..])?;
+        }
+        if let Ok(common) = b.common.as_slice().try_into() {
+            rat6::write_common(&mut self.io, common)?;
         }
         self.reload()
     }

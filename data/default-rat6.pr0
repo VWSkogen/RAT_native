@@ -1,7 +1,7 @@
 [profile=Default version=0x00000003
   [controllers
-    [controller=FD2B497A-0963-4835-82BA-2F3303D37476 group='Mice'
-      [member=A7F481F2-74A0-4411-8820-E5606B8E2CD1 name='Mad Catz R.A.T. 6+' shortname='RAT6P']
+    [controller=D2A9B44D-29F6-4D1E-9FFB-BF1220160BAB group='Mice'
+      [member=7C1B1FD1-0C66-49D6-9E62-253B5F84EDCD name='Mad Catz RAT6' shortname='RAT6']
       [controls
         [mousepointer=0x00010030 name=Cursor
           [mouseaxis=0x00010030 name='X Axis']
@@ -36,4 +36,4 @@
       ]
     ]
   ]
-]
+]
