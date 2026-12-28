@@ -58,9 +58,18 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           app=target/package/ratNative-$version-x86_64.AppImage
           test "$("$app" --appimage-extract-and-run --version)" = "ratNative $version"
-          "$app" --appimage-extract-and-run check data/default.pr0
-          "$app" --appimage-extract-and-run check data/default-rat8.pr0
-          "$app" --appimage-extract-and-run check data/default-rat6.pr0
+          "$app" --appimage-extract-and-run presets > "$RUNNER_TEMP/presets.txt"
+          grep -q 'Copy .*Left Ctrl down, C down' "$RUNNER_TEMP/presets.txt"
+          # A small profile file for each mouse, told apart by the id the file format has for it.
+          check() { # NAME ID
+              echo "[profile=Test [controllers [controller=x [member=$2]]]]" > "$RUNNER_TEMP/test.pr0"
+              "$app" --appimage-extract-and-run check "$RUNNER_TEMP/test.pr0" | tee "$RUNNER_TEMP/out.txt"
+              grep -qxF "Made for: $1" "$RUNNER_TEMP/out.txt"
+          }
+          check 'R.A.T. DWS' E2ACEB80-605C-4B2C-88BB-09C7B3B08C0B
+          check 'R.A.T. 6' 7C1B1FD1-0C66-49D6-9E62-253B5F84EDCD
+          check 'R.A.T. 6+' A7F481F2-74A0-4411-8820-E5606B8E2CD1
+          check 'R.A.T. 8+' E2ACEB80-605C-4B2C-88BB-09C7B3B08C09
       - name: Check that the .deb installs, runs and uninstalls
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
