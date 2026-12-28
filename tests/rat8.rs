@@ -67,11 +67,11 @@ impl Transport for Sim {
                         answer(&mut self.command, &[0xB0, slot as u8]);
                     }
                     12 => {
-                        let (id, body, checked) = if full[4] == 2 { (6, &self.names[slot], 47) } else { (5, &self.data[slot], 736) };
+                        // A real 8+ replies with just the header and the data: 51 or 737 bytes.
+                        let (id, body) = if full[4] == 2 { (6, &self.names[slot]) } else { (5, &self.data[slot]) };
                         let mut b = vec![id, 0xB0, slot as u8, 0];
                         b.extend(body);
-                        b.resize(2053, 0);
-                        b[3] = checksum(&b[4..4 + checked]);
+                        b[3] = checksum(&b[4..]);
                         self.bulk.insert(id, b);
                     }
                     x => panic!("unexpected command {x}"),
@@ -108,7 +108,7 @@ impl Transport for Sim {
             self.left -= 1;
             return Ok(vec![0; 2053]);
         }
-        Ok(if id == 0x0C { self.command.clone() } else { self.bulk.get(&id).cloned().unwrap_or(vec![0; 2053]) })
+        Ok(if id == 0x0C { self.command[..8].to_vec() } else { self.bulk.get(&id).cloned().unwrap_or(vec![0; 2053]) })
     }
 }
 

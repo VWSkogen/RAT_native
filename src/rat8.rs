@@ -9,8 +9,6 @@ const COMMAND: u8 = 0x0C;
 const MACRO: u8 = 4;
 const DATA: u8 = 5;
 const NAME: u8 = 6;
-/// The original checks this many bytes of a settings reply, three more than it uses.
-const DATA_CHECKED: usize = 736;
 
 /// Makes the sum of the data and the checksum zero.
 pub fn checksum(d: &[u8]) -> u8 {
@@ -78,7 +76,8 @@ pub fn clear(io: &mut impl Transport, slot: u8) -> Result<()> {
 
 pub fn read_data(io: &mut impl Transport, slot: u8) -> Result<Vec<u8>> {
     let r = exchange(io, "read profile", &[COMMAND, 0xC4, 12, slot - 1], DATA, 100, |r| {
-        r.len() >= 4 + DATA_CHECKED && r[..3] == [DATA, READY, slot - 1] && r[3] != 0 && r[3] == checksum(&r[4..4 + DATA_CHECKED])
+        // The original's checksum takes in three bytes more, but those are only padding that Windows adds.
+        r.len() >= 4 + RAT8_DATA_LEN && r[..3] == [DATA, READY, slot - 1] && r[3] != 0 && r[3] == checksum(&r[4..4 + RAT8_DATA_LEN])
     })?;
     Ok(r[4..4 + RAT8_DATA_LEN].to_vec())
 }

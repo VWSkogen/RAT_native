@@ -3,8 +3,9 @@
 Configure a Mad Catz R.A.T. DWS, R.A.T. 6+ or R.A.T. 8+ mouse on Linux. This is an unofficial Rust port of the
 Windows software for these mice (version 1.0.70), with a window and a command line.
 
-**The R.A.T. 6+ and 8+ parts have not been tried on real mice yet.** They were written from the Windows program's code and
-tested against a simulated mouse. Save a backup first (Support page), and try a slot you do not use.
+**The R.A.T. 6+ part has not been tried on a real mouse yet.** It was written from the Windows program's code and tested
+against a simulated mouse. On a real R.A.T. 8+, reading, backing up and writing back settings have been tried, but not yet
+macros, lighting or calibration. Save a backup first (Support page), and try a slot you do not use.
 
 ## Install
 
