@@ -176,7 +176,7 @@ pub enum Event {
     CalibrationFailed,
     MouseAsleep,
     MouseAwake,
-    /// Level 1 to 4. Only the DWS is known to send the DPI along with it.
+    /// Level 1 to 4. The DWS and 8+ are known to send the DPI along with it.
     DpiLevel { level: u8, dpi: Option<u32> },
 }
 
@@ -197,8 +197,16 @@ pub fn parse_event(d: &[u8], mouse: Mouse) -> Option<Event> {
         (0xAB, 2) => Event::CalibrationFailed,
         (0xAC, 210) => Event::MouseAsleep,
         (0xAC, 211) => Event::MouseAwake,
-        // The DPI has the same form as in the profile, see `Mouse::read_dpi`.
-        (0xA3, l) => Event::DpiLevel { level: l.wrapping_add(1), dpi: (mouse == Mouse::Dws).then(|| (d[4] as u32 * 256 + d[3] as u32 + 1) * 100) },
+        (0xA3, l) => {
+            // The DPI has the same form as in the profile, see `Mouse::read_dpi`.
+            let code = u32::from(u16::from_le_bytes([d[3], d[4]]));
+            let dpi = match mouse {
+                Mouse::Dws => Some((code + 1) * 100),
+                Mouse::Rat8 => Some(code * 50),
+                _ => None,
+            };
+            Event::DpiLevel { level: l.wrapping_add(1), dpi }
+        }
         _ => return None,
     })
 }

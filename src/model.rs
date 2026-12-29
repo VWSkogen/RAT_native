@@ -108,6 +108,10 @@ impl Mouse {
     fn layout(self) -> &'static Layout {
         self.spec().layout.as_ref().expect("a mouse that keeps its settings in one block")
     }
+    /// Half a byte with the number of DPI levels, and half a byte with the one in use, counted from 0.
+    pub fn level_offset(self) -> usize {
+        self.layout().dpi - 1
+    }
     pub fn lift_offset(self) -> usize {
         self.layout().lift
     }

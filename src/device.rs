@@ -174,8 +174,8 @@ impl<T: Transport> Device<T> {
                 return Ok(SlotInfo { name, dpi, level: None, lift: rat6::read_common(&mut self.io)?[0], angle: None });
             }
         };
-        // Seen to follow the DPI button on a DWS. The 8+ has a similar byte, but that is not tested.
-        let level = (m == Mouse::Dws).then_some((d[3] & 0x0F) + 1).filter(|l| *l <= 4);
+        // Seen to follow the DPI buttons on a DWS and an 8+. The 6+ is probably the same, but that is not tested.
+        let level = (m != Mouse::Rat6Plus).then(|| (d[m.level_offset()] & 0x0F) + 1).filter(|l| *l <= 4);
         Ok(SlotInfo { name: self.profile_name(slot)?, dpi: m.read_dpi(&d), level, lift: d[m.lift_offset()], angle: Some(d[m.angle_offset()] as i8) })
     }
 

@@ -96,8 +96,8 @@ pub fn read_name(io: &mut impl Transport, slot: u8) -> Result<Vec<u8>> {
     Ok(r[4..4 + RAT8_NAME_LEN].to_vec())
 }
 pub fn decode_name(block: &[u8]) -> String {
-    let len = (block[0] as usize).min(RAT8_NAME_LEN - 1);
-    model::decode_name(&block[1..1 + len])
+    // A slot without a name has 255 here, and whatever happens to be in the mouse behind it.
+    block.get(1..1 + block[0] as usize).map_or(String::new(), model::decode_name)
 }
 pub fn encode_name(name: &str) -> Vec<u8> {
     let mut b = model::encode_name(name, Mouse::Rat8);

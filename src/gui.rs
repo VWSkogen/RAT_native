@@ -419,6 +419,8 @@ impl App {
     }
 
     fn header(&mut self, ui: &mut egui::Ui) {
+        let mut fits = true;
+        let (mut text, mut color, mut retry) = Default::default();
         ui.horizontal(|ui| {
             // With one mouse plugged in there is nothing to choose.
             if self.links.iter().filter(|l| l.connected).count() == 1 {
@@ -438,31 +440,51 @@ impl App {
                     ui.selectable_value(&mut self.tab, t, RichText::new(n).size(15.0));
                 }
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let link = &self.links[self.mouse as usize];
-                let (text, color) = match (&link.info, link.connected) {
-                    (_, false) => (if self.mouse.spec().wireless { "Dongle not found" } else { "Mouse not found" }.to_string(), WARN),
-                    (_, true) if link.asleep => ("Mouse is asleep or switched off".into(), WARN),
-                    (Some(m), _) => (
-                        match link.levels.current(m.active, &m.dpi) {
-                            Some((level, dpi)) => format!("Profile {}, {dpi} DPI (level {level})", m.active),
-                            None if reports_dpi(self.mouse) => format!("Profile {}, DPI not known yet", m.active),
-                            None => format!("Profile {} active", m.active),
-                        },
-                        ui.visuals().strong_text_color(),
-                    ),
-                    (None, _) if self.busy.is_some() => ("Reading mouse".into(), ui.visuals().text_color()),
-                    (None, _) => ("Mouse not answering".into(), WARN),
-                };
-                let unknown = !link.asleep && link.info.as_ref().is_some_and(|m| link.levels.current(m.active, &m.dpi).is_none());
-                if link.connected && link.info.is_none() && self.busy.is_none() && ui.button("Try again").clicked() {
-                    self.send(Job::Refresh);
-                }
-                let label = ui.colored_label(color, text);
-                if unknown {
-                    label.on_hover_text(dpi_hint(self.mouse));
-                }
-            });
+            (text, color) = self.mouse_status(ui);
+            let link = &self.links[self.mouse as usize];
+            retry = link.connected && link.info.is_none() && self.busy.is_none();
+            // With several mice in a small window there is no room left on this line.
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let width = ui.painter().layout_no_wrap(text.clone(), font, color).size().x + if retry { 100.0 } else { 8.0 };
+            fits = ui.available_width() >= width;
+            if fits {
+                self.status_text(ui, &text, color, retry);
+            }
+        });
+        if !fits {
+            ui.horizontal(|ui| self.status_text(ui, &text, color, retry));
+        }
+    }
+
+    /// What the shown mouse is doing.
+    fn mouse_status(&self, ui: &egui::Ui) -> (String, Color32) {
+        let link = &self.links[self.mouse as usize];
+        match (&link.info, link.connected) {
+            (_, false) => (if self.mouse.spec().wireless { "Dongle not found" } else { "Mouse not found" }.to_string(), WARN),
+            (_, true) if link.asleep => ("Mouse is asleep or switched off".into(), WARN),
+            (Some(m), _) => (
+                match link.levels.current(m.active, &m.dpi) {
+                    Some((level, dpi)) => format!("Profile {}, {dpi} DPI (level {level})", m.active),
+                    None if reports_dpi(self.mouse) => format!("Profile {}, DPI not known yet", m.active),
+                    None => format!("Profile {} active", m.active),
+                },
+                ui.visuals().strong_text_color(),
+            ),
+            (None, _) if self.busy.is_some() => ("Reading mouse".into(), ui.visuals().text_color()),
+            (None, _) => ("Mouse not answering".into(), WARN),
+        }
+    }
+
+    fn status_text(&mut self, ui: &mut egui::Ui, text: &str, color: Color32, retry: bool) {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if retry && ui.button("Try again").clicked() {
+                self.send(Job::Refresh);
+            }
+            let label = ui.colored_label(color, text);
+            let link = &self.links[self.mouse as usize];
+            if !link.asleep && link.info.as_ref().is_some_and(|m| link.levels.current(m.active, &m.dpi).is_none()) {
+                label.on_hover_text(dpi_hint(self.mouse));
+            }
         });
     }
 

@@ -2,7 +2,7 @@
 use ratnative::device::{Device, Error};
 use ratnative::hid::Transport;
 use ratnative::model::*;
-use ratnative::rat8::checksum;
+use ratnative::rat8::{self, checksum};
 use ratnative::settings::{Effect, Feature};
 use ratnative::store;
 use std::collections::HashMap;
@@ -184,7 +184,7 @@ fn common_settings_change_one_byte_in_every_slot() {
     d.set_lift_height(2).unwrap();
     assert_eq!(d.io.writes, writes, "nothing is written when nothing changes");
     let i = d.slot_info(1).unwrap();
-    assert_eq!((i.lift, i.angle, i.level), (2, Some(-30), None));
+    assert_eq!((i.lift, i.angle), (2, Some(-30)));
     assert_eq!((d.mouse_firmware().unwrap(), d.dongle_firmware().unwrap()), (18, None));
 }
 
@@ -317,4 +317,31 @@ fn single_mouse_buttons_are_not_macros() {
     }
     // The other mice get them as before.
     assert_eq!([Mouse::Dws, Mouse::Rat6].map(|m| preset("Left click").kind(m)), [Some(Kind::Macro); 2]);
+}
+
+#[test]
+fn a_slot_without_a_name_shows_none() {
+    // Seen on an 8+ after its buttons were used. The slots had never been given a name.
+    let mut used = vec![0xFF; RAT8_NAME_LEN];
+    for i in [1, 3, 4, 8, 12, 19, 23, 24, 25] {
+        used[i] = 0;
+    }
+    (used[7], used[26], used[27]) = (0x66, 0xE8, 3);
+    assert_eq!(rat8::decode_name(&used), "");
+    assert_eq!(rat8::decode_name(&[0xFF; RAT8_NAME_LEN]), "");
+    assert_eq!(rat8::decode_name(&[0; RAT8_NAME_LEN]), "");
+    let long = "A name with 23 letters.";
+    assert_eq!(rat8::decode_name(&rat8::encode_name(long)), long);
+}
+
+#[test]
+fn the_level_in_use_is_read_from_the_slot() {
+    for (mouse, known) in [(Mouse::Rat8, true), (Mouse::Rat6Plus, false)] {
+        let mut d = sim_of(mouse);
+        for (stored, level) in [(0x40, Some(1)), (0x43, Some(4)), (0x44, None)] {
+            d.io.data[1][mouse.level_offset()] = stored;
+            assert_eq!(d.slot_info(2).unwrap().level, level.filter(|_| known));
+        }
+    }
+    assert_eq!(Mouse::Rat8.level_offset(), 17);
 }

@@ -86,7 +86,11 @@ fn events() {
     for (i, (code, dpi)) in [(7, 800), (15, 1600), (63, 6400), (159, 16000)].into_iter().enumerate() {
         assert_eq!(e(&[3, 0xA3, i as u8, code, 0]), Some(DpiLevel { level: i as u8 + 1, dpi: Some(dpi) }));
     }
-    assert_eq!(parse_event(&[3, 0xA3, 2, 32, 0], Mouse::Rat8), Some(DpiLevel { level: 3, dpi: None }));
+    // Seen on an 8+ with the levels 800, 1600, 3200 and 16000. X and Y follow each other.
+    for (m, level, dpi) in [([3, 0xA3, 1, 0x20, 0, 0x20, 0], 2, 1600), ([3, 0xA3, 2, 0x40, 0, 0x40, 0], 3, 3200), ([3, 0xA3, 3, 0x40, 1, 0x40, 1], 4, 16000)] {
+        assert_eq!(parse_event(&m, Mouse::Rat8), Some(DpiLevel { level, dpi: Some(dpi) }));
+    }
+    assert_eq!(parse_event(&[3, 0xA3, 2, 32, 0], Mouse::Rat6Plus), Some(DpiLevel { level: 3, dpi: None }));
     assert_eq!(e(&[1, 0xA2, 1, 0, 0]), None);
     assert_eq!(e(&[3]), None);
 }

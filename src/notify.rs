@@ -240,7 +240,7 @@ mod tests {
         let m = |mouse, e| message(mouse, e).map(|(a, b)| format!("{a} | {b}"));
         assert_eq!(m(Mouse::Dws, Event::ProfileSwitched(2)).unwrap(), "Profile 2 | R.A.T. DWS");
         assert_eq!(m(Mouse::Dws, Event::DpiLevel { level: 3, dpi: Some(6400) }).unwrap(), "6400 DPI | Level 3, R.A.T. DWS");
-        assert_eq!(m(Mouse::Rat8, Event::DpiLevel { level: 3, dpi: None }).unwrap(), "DPI level 3 | R.A.T. 8+");
+        assert_eq!(m(Mouse::Rat6Plus, Event::DpiLevel { level: 3, dpi: None }).unwrap(), "DPI level 3 | R.A.T. 6+");
         assert_eq!(m(Mouse::Dws, Event::MouseAsleep), None);
     }
 

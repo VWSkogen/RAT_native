@@ -21,7 +21,7 @@ lighting settings.
 
 ![Choosing what each button of a R.A.T. 8+ does](docs/buttons.png)
 
-![DPI levels, polling rate and lift height of a R.A.T. 8+](docs/settings.png)
+![Profile and DPI in use, DPI levels and polling rate of a R.A.T. 8+](docs/settings.png)
 
 ![Lighting effects and colours of a R.A.T. 8+](docs/lighting.png)
 
@@ -107,8 +107,8 @@ the mouse that is plugged in. If several are plugged in, or none, choose one at 
 1. Pick or create a profile on the left.
 2. On **Programming**, choose a button, then click a command for it. **New command** records keys and macros.
 3. On **Settings**, set DPI, polling rate, precision aim and angle snapping. The R.A.T. 6, 6+ and 8+ also have a **Lighting** page.
-   The top right corner and **In use on the mouse** show the profile and DPI level the mouse uses now. The 6+ and 8+ only tell
-   the level when a DPI button is pressed, and the R.A.T. 6 does not tell it.
+   The top right corner and **In use on the mouse** show the profile and DPI level the mouse uses now. The 6+ only shows
+   the level after a DPI button has been pressed, and the R.A.T. 6 does not tell it.
    Tick **Show a pop-up when the profile or DPI changes** to see it as a desktop notification too, also when the window is closed.
    This starts `ratNative notify` at login, which listens to the mouse and reads the name and DPI of a newly chosen profile. It works on desktops that show notifications,
    such as GNOME, KDE Plasma, COSMIC and Xfce; others need a program such as mako or dunst.
